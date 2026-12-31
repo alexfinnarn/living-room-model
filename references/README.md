@@ -1,0 +1,1 @@
+Place original footage, calibration photos and measurements here. This directory is excluded from the development server and build. The original 2326.mp4 is available separately in your saved files. Eight cropped textures in src/textures are already part of the scene.

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>2326 · Living room</title>
+  <style>
+    body {
+      margin: 0;
+      background: #211d1b;
+      color: #fff8e9;
+      font: 13px system-ui;
+      overflow: hidden;
+      user-select: none;
+    }
+    canvas {
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    footer,
+    output {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 24px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    nav,
+    button,
+    aside {
+      background: #191614df;
+      border: 1px solid #ffffff40;
+      border-radius: 24px;
+      color: inherit;
+    }
+    nav {
+      display: inline-flex;
+      padding: 4px;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      padding: 10px 17px;
+      touch-action: none;
+    }
+    button:hover,
+    .on,
+    button:active {
+      background: #f4e3c7;
+      color: #302214;
+    }
+    aside {
+      margin: 7px auto;
+      padding: 6px 14px;
+      font-size: 12px;
+      width: fit-content;
+    }
+    output {
+      bottom: 50%;
+      background: #211d1b;
+      padding: 16px;
+    }
+    section,
+    .hide footer {
+      display: none;
+    }
+    @media (pointer: coarse), (max-width: 600px) {
+      section {
+        display: flex;
+        justify-content: center;
+        margin-top: 8px;
+        gap: 5px;
+      }
+      section button {
+        background: #191614ef;
+        font-size: 18px;
+      }
+      aside {
+        display: none;
+      }
+      button {
+        padding: 9px 12px;
+      }
+      footer {
+        bottom: 10px;
+      }
+    }
+  </style>
+  <canvas></canvas
+  ><output>Building the room…</output>
+  <footer>
+    <nav>
+      <button>Entry</button><button>Guitar</button><button>TV</button
+      ><button>Low view</button>
+    </nav>
+    <aside>
+      Drag to look　 WASD to walk　 Q / E height　 1–4 views　 H hide
+    </aside>
+    <section>
+      <button data-k="a">←</button><button data-k="w">↑</button
+      ><button data-k="s">↓</button><button data-k="d">→</button>
+    </section>
+  </footer>
+  <script src="app.js"></script>
+</html>

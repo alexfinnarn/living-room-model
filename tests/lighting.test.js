@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { distance, penumbra } from "../src/lighting.js";
+test("sectional interior, front face and open floor have correct distance signs", () => {
+  assert.ok(distance(0.68, 0.44, -1.68) < 0);
+  assert.ok(Math.abs(distance(0.68, 0.44, -1.19)) < 1e-6);
+  assert.ok(distance(0, 0.01, 0) > 0.5);
+});
+test("shadow strength is bounded across the floor", () => {
+  const lamp = { position: { x: -1.925, y: 2.005, z: -1.655 } };
+  for (let x = -2.5; x < 2.5; x += 0.2)
+    for (let z = -2.1; z < 2.1; z += 0.2) {
+      const s = penumbra(x, 0.012, z, lamp);
+      assert.ok(s >= 0 && s <= 1);
+    }
+});
