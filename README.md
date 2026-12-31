@@ -39,3 +39,10 @@ Units are metres. The floor origin is the room centre. Y points up, the sectiona
 The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
 
 Update furniture geometry, block() footprints and lighting proxies together. Verify all five views after edits.
+
+## Documentation and plans
+
+- [Reconstruction and rendering](docs/README.md)
+- [SDF lighting, equations and known limitations](docs/sdf-lighting.md)
+- [Editing an object and verifying all five views](docs/editing.md)
+- [Proposed work and acceptance checks](plans/README.md)
