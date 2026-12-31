@@ -8,7 +8,7 @@ Use this as an exercise in a working branch. The example leaves the checked-in s
 2. Update the group's X and the corresponding `block()` call. The footprint uses **full** width and depth. The helper halves them for collision checks. The camera adds another 0.128 m of clearance on each side.
 3. In [lighting.js](../src/lighting.js) update both boxes at that centre. They no longer affect the picture, but the tests use them. One represents the narrow column and the other represents the broad base. Their sizes are already **half** extents. This group is attached to the scene. For an object attached to a wall, rotate and translate its local centre into plan coordinates before updating its boxes.
 4. Update the post test to probe the new centre. Also probe a point beside the column and verify that it is outside. A point on the old base can still be inside the moved base, so test at column height.
-5. Run `npm run bake` and open the address it prints. Until then the old shadow stays where it was and `npm test` reports that the scene changed after the bake.
+5. [Bake the light again](baking.md) with `npm run bake`. Until then the old shadow stays where it was and `npm test` reports that the scene changed after the bake.
 6. Rebuild and inspect the Hall view. Walk toward the post, slide past its sides and check the gap between the base, register and side table. Look for an abandoned dark patch at the old position.
 
 ## Set objects down

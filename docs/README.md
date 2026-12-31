@@ -2,7 +2,7 @@
 
 The room is a manually modeled Three.js scene. Photographs guided placement, video frames supplied textures, and reported measurements set the scale. The camera can move freely because the furniture has geometry even where the footage showed only one side. Hidden surfaces are estimates.
 
-Start with [the project setup](../README.md), then follow a change through [the editing checklist](editing.md). [Baked light](fidelity-techniques.md#1-light-the-room-by-tracing-rays) explains how the room is lit. The [roadmap](../plans/README.md) covers work still to do. [Techniques for improving fidelity](fidelity-techniques.md) explains what holds the realism back and what would help.
+Start with [the project setup](../README.md), then follow a change through [the editing checklist](editing.md). [Baking the light](baking.md) explains how the room is lit and when to light it again. The [roadmap](../plans/README.md) covers work still to do. [Techniques for improving fidelity](fidelity-techniques.md) explains what holds the realism back and what would help.
 
 ## From the recording to a floor plan
 
@@ -36,5 +36,5 @@ The scene root applies the scale. The camera is separate and scales its own posi
 - [build.js](../build.js) uses esbuild to bundle the scene and imports JPEGs as data URLs. Development serves the source directory and an in-memory bundle on loopback. Refresh after edits. Production replaces the script tag in [index.html](../src/index.html) with the bundle and Three.js license. The resulting HTML can also be hosted.
 - The scene creates a perspective camera and Three.js WebGPURenderer. Without navigator.gpu the code explicitly requests WebGL. A GPU initialization error appears in the page output.
 - Fabric grain, floorboards, ceiling, rug and TV glass use generated canvas textures. Some use Math.random, so two loads can differ. The JPEG panels are lit like other surfaces and brightened by 1.6, because the crops were taken in dim light. Reflections and highlights in a crop remain fixed when the camera moves.
-- A light map traced by `npm run bake` supplies all diffuse light and shadow. There are no lights in the running scene. Dark glossy surfaces also reflect a picture of the room captured once at startup. AgX tone mapping sets the final exposure. The frame loop tracks input and redraws when the scene is dirty, including after texture loads and resize.
+- A [light map traced by `npm run bake`](baking.md) supplies all diffuse light and shadow. There are no lights in the running scene. Dark glossy surfaces also reflect a picture of the room captured once at startup. AgX tone mapping sets the final exposure. The frame loop tracks input and redraws when the scene is dirty, including after texture loads and resize.
 - Walking checks expanded rectangular footprints one axis at a time. This allows sliding along furniture. The camera stays within the room even where the hall is visible.

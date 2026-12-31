@@ -41,36 +41,15 @@ A bake estimates this by casting many rays from each surface point, then stores 
 
 Three.js 0.188 includes the parts as add-ons: `unwrapUVs`, `RayTracedRadiosity` and `LightMapper`.
 
-**Status: in use.** `npm run bake` serves [bake.js](../bake/bake.js) on loopback. A browser with WebGPU traces the light and sends back the files in src/baked. The finished room only reads those files, so it also works on the WebGL fallback.
-
-1. Average each image to one colour, because the tracer ignores texture maps.
-2. Give all 558 lit meshes space in one 2048 × 2048 light map, at about 75 texels per metre.
-3. Trace 5 rounds of bounces into a smaller cache, then 640 samples of 2 rays for each texel.
-4. Hold stray texels near the median of their neighbours, then smooth along each surface while stopping at shadow edges.
-5. Save the light as WebP, divided by a scale so bright areas fit. Save the light map coordinates too, because packing them again in another browser could round differently.
+**Status: in use.** `npm run bake` traces the light in a browser with WebGPU. The finished room only reads the saved files, so it also works on the WebGL fallback. [Baking the light](baking.md) covers how to run it, adjust the lamps and fix problems.
 
 | Measure | Value |
 | --- | --- |
-| Bake time on the development Mac, headless Chrome | About 80 s |
+| Bake time on the development Mac, headless Chrome | About 85 s |
 | Light map and coordinates | About 0.3 MB and 0.25 MB |
 | Offline HTML file | 2.0 MB, previously 1.2 MB |
 | Time to first view, WebGPU and WebGL | About 0.35 s and 1.4 s |
 | Largest average difference between WebGPU and WebGL in the five views | 0.7% |
-
-**Lights.** The floor lamp does most of the work, which matches the direction of the antenna's shadow in 2334. A weak disc on the ceiling and a small source in the hall are guesses that keep the far side readable. They exist only during the bake. Change their strength in [scene.js](../src/scene.js).
-
-**What went wrong on the way**
-
-- `three-mesh-bvh` 0.10.1 fails with `arg.setup is not a function`. The project pins 0.9.18.
-- Large steps lose the GPU device. A 4096 map with 8 rays and 4 samples per step did. One sample of 2 rays per step is stable.
-- A small bright light almost touching a surface makes a tiny intense spot that few rays find, which shows as white speckle.
-
-**Limits**
-
-- Light is fixed. Anything that moves needs another bake, and `npm test` fails until it is done.
-- `MeshBasicMaterial` surfaces count as light sources. Use the `glow` helper for them.
-- A light map holds no reflections. Materials listed in `glossy` reflect a picture of the room taken once from its centre, so reflections on the TV are only roughly placed.
-- Shadows finer than about 13 mm are lost. Many texels are spent on surfaces hidden inside furniture.
 
 **Alternatives.** `GTAONode` adds contact darkening and `SSGINode` adds bounce light on every frame. They need no bake, but see only what is on screen and cost time while moving. `LightProbeGrid` stores coarse light through the room's volume, which suits objects that move.
 
