@@ -15,7 +15,7 @@ npm run dev
 
 Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory and listens only on loopback. Run `npm test` to check the scene and `npm run build` to regenerate the single offline HTML file.
 
-The light in the room is computed ahead of time. After moving, resizing or recolouring anything, or changing a lamp, run `npm run bake` and open the address it prints in a browser with WebGPU, such as Chrome. It takes about 85 seconds, saves to src/baked and stops. `npm test` fails while the saved light is out of date. See [Baking the light](docs/baking.md).
+The light in the room is computed ahead of time. After moving, resizing or recolouring anything, or changing a lamp, run `npm run bake` and open the address it prints in a browser with WebGPU, such as Chrome. It takes about 85 seconds, saves to src/baked and stops. `npm test` fails while the saved light is out of date, but it does not notice changes to pictures or drawn textures. See [Baking the light](docs/baking.md).
 
 Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for views and H to hide controls. Touch controls appear on small screens.
 
