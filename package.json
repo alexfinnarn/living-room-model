@@ -7,7 +7,11 @@
     "dev": "node build.js --dev",
     "bake": "node bake.js",
     "build": "node build.js",
-    "test": "node --test"
+    "test": "node --test",
+    "format:check": "prettier --check \"*.js\" \"{src,bake,tests}/**/*.js\""
+  },
+  "engines": {
+    "node": "^22 || ^24"
   },
   "dependencies": {
     "three": "0.188.0"

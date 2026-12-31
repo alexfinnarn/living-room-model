@@ -43,4 +43,6 @@ Use the [development page](http://127.0.0.1:5173) and reopen the generated HTML 
 
 Check movement with WASD, simultaneous forward and sideways input, drag look and Q/E camera height. Inspect the console for errors. On touch devices check that releasing a direction button stops walking.
 
+GitHub runs `npm run format:check`, `npm test` and `npm run build` on every pull request and on pushes to `main`. It cannot bake, because that needs WebGPU, so commit src/baked along with the change that needed it. To fix formatting, run Prettier on the files that `npm run format:check` lists.
+
 The current tests check distances, shadow bounds, selected furniture locations, dimension arithmetic, whether every view starts in free space and can be reached on foot, whether anything floats, and whether the baked light matches the scene. They do not launch a browser, test collision response or verify pixels. Record browser, rendering backend and viewport with visual results. A rendered screenshot alone cannot establish physical accuracy.
