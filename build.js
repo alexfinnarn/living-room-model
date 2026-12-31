@@ -4,7 +4,7 @@ const dev = process.argv.includes("--dev");
 const options = {
   entryPoints: ["src/room.js"],
   bundle: true,
-  loader: { ".jpg": "dataurl" },
+  loader: { ".jpg": "dataurl", ".webp": "dataurl", ".bin": "binary" },
   format: "iife",
   legalComments: "inline",
   minify: !dev,

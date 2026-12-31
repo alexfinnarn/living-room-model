@@ -1,4 +1,11 @@
-import { sx, sz, tvWidth, tvHeight } from "./dimensions.js";
+import {
+  sx,
+  sz,
+  tvWidth,
+  tvHeight,
+  ottoman,
+  coffeeTable,
+} from "./dimensions.js";
 // Bake ambient contact and penumbra masks once. Simplified SDF solids
 // approximate the furniture; only the finished textures are drawn each frame.
 // Each solid is [center x,y,z, half extents x,y,z] in plan coordinates.
@@ -32,6 +39,15 @@ const solids = [
 for (const i of [-0.14, 1.2])
   for (const j of [0.132, 0.491])
     solids.push([-2.55 + j, 0.19, -i, 0.03, 0.19, 0.03]);
+for (const { x, z, width, depth, height } of [ottoman, coffeeTable])
+  solids.push([
+    x,
+    height / 2,
+    z,
+    width / (2 * sx),
+    height / 2,
+    depth / (2 * sz),
+  ]);
 export function distance(x, y, z) {
   let best = 10;
   for (let i = 0; i < solids.length; i++) {

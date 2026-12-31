@@ -1,5 +1,7 @@
 # Proposed next steps
 
+> Baked light replaced the SDF masks on 30 December 2026. The shadow fix in plan 01 no longer affects the picture. Its browser checks are still worth doing, and plan 03 can now compare against baked light.
+
 Start with a shadow test. It exercises a concrete defect and gives the later lighting work a reliable baseline. These are proposed changes, separate from the [current implementation](../docs/README.md).
 
 | Order | Work | Completion signal |
