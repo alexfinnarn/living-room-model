@@ -1,0 +1,9 @@
+node_modules/
+dist/
+references/*
+!references/README.md
+.DS_Store
+.env*
+*.mp4
+*.mov
+src/app.js
