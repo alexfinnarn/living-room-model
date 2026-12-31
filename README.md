@@ -23,7 +23,7 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 - src/lighting.js uses signed distances to simplified boxes to bake contact shadows and lamp visibility at startup. Visible surfaces are meshes.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
 - build.js bundles assets and Three.js with esbuild. dist is generated.
-- Keep raw captures in references. The cropped images and preview are private room imagery too. Review before sharing.
+- Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
 
 ## Calibration
 
