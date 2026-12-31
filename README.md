@@ -13,14 +13,18 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory and listens only on loopback. Run `npm test` to check the distance field and `npm run build` to regenerate the single offline HTML file.
+Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory and listens only on loopback. Run `npm test` to check the scene and `npm run build` to regenerate the single offline HTML file.
+
+The light in the room is computed ahead of time. After moving, resizing or recolouring anything, or changing a lamp, run `npm run bake` and open the address it prints in a browser with WebGPU, such as Chrome. It takes about 85 seconds, saves to src/baked and stops. `npm test` fails while the saved light is out of date, but it does not notice changes to pictures or drawn textures. See [Baking the light](docs/baking.md).
 
 Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for views and H to hide controls. Touch controls appear on small screens.
 
 ## Editing the room
 
-- src/room.js builds the Three.js scene, materials, lighting masks, collisions and camera. The WebGPU renderer can fall back to WebGL 2.
-- src/lighting.js uses signed distances to simplified boxes to bake contact shadows and lamp visibility at startup. Visible surfaces are meshes.
+- src/scene.js builds the Three.js scene, materials, lamps and collision footprints.
+- src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
+- bake.js and bake/ trace the light. src/baked holds the result, and src/lightmap.js attaches it to the scene.
+- src/lighting.js describes the furniture as signed distances to simplified boxes. The room no longer draws with it. The tests still use it.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
 - build.js bundles assets and Three.js with esbuild. dist is generated.
 - Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
@@ -36,13 +40,22 @@ Units are metres. The floor origin is the room centre. Y points up, the sectiona
 - Floor to ceiling, 87 in (2.2098 m).
 - TV diagonal, 55 in. The active panel assumes 16:9. The bezel is estimated.
 
+### Estimated furniture
+
+- Ottoman, 1.00 × 0.80 m and 0.50 m high.
+- Coffee table, 0.55 × 0.90 m and 0.45 m high.
+
+Both were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
+
 The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
 
-Update furniture geometry, block() footprints and lighting proxies together. Verify all five views after edits.
+Update furniture geometry, block() footprints and lighting proxies together, then bake again. Verify all five views after edits.
 
 ## Documentation and plans
 
 - [Reconstruction and rendering](docs/README.md)
-- [SDF lighting, equations and known limitations](docs/sdf-lighting.md)
+- [Baking the light](docs/baking.md)
+- [Earlier SDF lighting, equations and known limitations](docs/sdf-lighting.md)
 - [Editing an object and verifying all five views](docs/editing.md)
+- [Techniques for improving fidelity](docs/fidelity-techniques.md)
 - [Proposed work and acceptance checks](plans/README.md)

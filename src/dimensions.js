@@ -9,3 +9,19 @@ export const sx = width / 5.1,
 const diagonal = 55 * inch;
 export const tvWidth = (diagonal * 16) / Math.hypot(16, 9);
 export const tvHeight = (tvWidth * 9) / 16;
+// Estimates scaled against the sectional in references 2329 and 2330. Centres are
+// in plan coordinates. Width runs along X, depth along Z, all sizes in metres.
+export const ottoman = {
+  x: -0.06,
+  z: -0.62,
+  width: 1,
+  depth: 0.8,
+  height: 0.5,
+};
+export const coffeeTable = {
+  x: 1.153,
+  z: -0.64,
+  width: 0.55,
+  depth: 0.9,
+  height: 0.45,
+};
