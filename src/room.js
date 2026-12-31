@@ -166,8 +166,39 @@ panel(right, -0.76, 2.88);
 panel(right, 1.97, 0.46);
 panel(right, 1.21, 1.06, 0.38, 2.29);
 b(scene, 0, 2.53, 0, 5.12, 0.1, 4.4, white);
-for (let i = -10; i <= 10; i++)
-  b(scene, i * 0.24, 2.478, 0, 0.004, 0.004, 4.4, "#bcb6ad");
+// Staggered acoustic tiles, with a faint stipple on the face.
+const ceiling = texture(
+  (g, w, h) => {
+    g.fillStyle = "#e7dfd0";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 80000; i++) {
+      g.fillStyle = i % 2 ? "#67564726" : "#ffffff44";
+      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+    for (let row = 0; row < 14; row++) {
+      for (let col = -1; col < 17; col++) {
+        const u = (col + (row % 2) * 0.5) * 100,
+          v = row * 100;
+        g.strokeStyle = "#998f80";
+        g.strokeRect(u, v, 100, 100);
+        g.strokeStyle = "#fff7e9";
+        g.strokeRect(u + 1, v + 1, 98, 98);
+      }
+    }
+  },
+  1700,
+  1400,
+);
+tile(
+  scene,
+  0,
+  2.477,
+  0,
+  5.1,
+  4.4,
+  new T.MeshStandardMaterial({ map: ceiling }),
+  R,
+);
 const floorMap = texture(
   (g, w, h) => {
     for (let i = 0; i < 28; i++)
@@ -272,7 +303,24 @@ for (const [p, x, w] of [
     b(g, (w * s) / 2, 1.05, 0.02, 0.075, 2.13, 0.062, white);
   }
   b(g, 0, 2.11, 0.026, w + 0.08, 0.07, 0.057, white);
-  const leaf = group(g, -w / 2 + 0.04, 0, 0, -1.23);
+  if (p === right) {
+    // Open passage, with a door at the far end and a gold framed mirror.
+    b(g, 0, 1.035, -1.37, 0.85, 2.07, 0.035, wall);
+    for (const u of [-0.18, 0.18])
+      for (const y of [0.43, 1.16, 1.81])
+        b(g, u, y, -1.34, 0.302, 0.428, 0.035, white, 0.012);
+    b(g, 0.49, 1.19, -0.46, 0.045, 1.41, 0.57, gold);
+    b(g, 0.462, 1.19, -0.46, 0.012, 1.35, 0.51, "#83837c");
+    light(3.16, 1.73, 1.15, 0.46, 0xffdfba, 2.3);
+    continue;
+  }
+  const leaf = group(g, -w / 2 + 0.04, 0, 0, 0.61);
+  for (const x of [0.325, 0.465])
+    line(leaf, [x, 2.04, 0.066], [x, 1.48, 0.069], 0.003, wall);
+  line(leaf, [0.24, 1.48, 0.08], [0.55, 1.48, 0.08], 0.018, black);
+  for (const x of [0.29, 0.5])
+    line(leaf, [x, 1.37, 0.1], [0.397, 1.334, 0.1], 0.024, black);
+
   b(leaf, 0.39, 1.025, 0, 0.78, 2.05, 0.045, "#cec4b6");
   for (const a of [0.21, 0.57])
     for (const y of [0.45, 1.14, 1.76])
@@ -435,8 +483,13 @@ for (let i = 0; i < 2; i++) {
   for (let k = 0; k < 5; k++)
     b(remote, 0, 0.014, -0.063 + 0.029 * k, 0.052, 0.004, 0.009, "#928e8c");
 }
-const table = nightstand(right, 0.705);
-block(2.117, 0.705, 0.61, 0.62);
+const table = nightstand(right, 0.76);
+table.children.forEach((o) => {
+  if (o.material === wood) o.material = material(dark);
+});
+b(table, 0, 0.959, -0.239, 0.449, 0.4, 0.036, wood, 0.02);
+b(table, -0.111, 0.88, 0, 0.16, 0.233, 0.02, gold).rotation.x = -0.15;
+block(2.117, 0.76, 0.61, 0.62);
 b(table, 0, 0.877, -0.109, 0.47, 0.22, 0.16, black, 0.024);
 tile(table, -0.111, 0.88, 0.013, 0.141, 0.22, "book", -0.15);
 for (let j = 0; j < 2; j++) {
@@ -450,7 +503,12 @@ const lamp = group(scene, -2.204, 0, -1.96);
 cyl(lamp, 0, 0.88, 0, 0.012, 1.76, black);
 for (let i = 0; i < 5; i++) {
   const a = group(lamp, 0, 0, 0, (i * 2 * pi) / 5);
-  line(a, [0, 1.52, 0], [0.202, 1.91, 0], 0.009, dark);
+  const arm = new T.QuadraticBezierCurve3(
+    new T.Vector3(0, 1.52, 0),
+    new T.Vector3(0.025, 1.75, 0),
+    new T.Vector3(0.202, 1.91, 0),
+  );
+  obj(a, new T.TubeGeometry(arm, 16, 0.008, 8, false), dark, 0, 0, 0);
   obj(
     a,
     new T.CylinderGeometry(0.083, 0.033, 0.139, 24),
@@ -500,20 +558,33 @@ for (let i = 0; i < 2; i++) {
 }
 block(-1.189, -0.796, 0.54, 0.52);
 // TV, console and hooks by entry.
-b(front, 0.114, 0.261, 0.247, 1.76, 0.512, 0.416, black, 0.026);
-for (let i = -1; i <= 1; i++) {
-  b(front, 0.114 + i * 0.56, 0.264, 0.454, 0.518, 0.339, 0.035, dark);
-  for (let k = 0; k < 6; k++)
+// Open media stand with consoles, books, papers and remotes.
+for (const y of [0.055, 0.281, 0.494])
+  b(front, 0.114, y, 0.247, 1.76, 0.04, 0.416, black, 0.006);
+for (const u of [-0.744, -0.18, 0.408, 0.972])
+  b(front, u, 0.272, 0.246, 0.038, 0.448, 0.405, black);
+b(front, 0.114, 0.27, 0.05, 1.73, 0.44, 0.019, dark);
+b(front, 0.097, 0.348, 0.324, 0.31, 0.088, 0.204, white, 0.012);
+b(front, 0.076, 0.353, 0.428, 0.2, 0.004, 0.004, black);
+for (const u of [0.049, 0.155])
+  oval(front, u, 0.422, 0.346, 0.055, 0.039, 0.07, white);
+for (const u of [-0.48, 0.71, 0.1])
+  for (let i = 0; i < 4; i++) {
+    const y = (u === 0.1 ? 0.098 : 0.325) + i * 0.038;
     b(
       front,
-      0.114 + i * 0.56,
-      0.136 + k * 0.05,
-      0.475,
-      0.493,
-      0.011,
-      0.012,
-      black,
-    );
+      u,
+      y,
+      0.29,
+      0.263,
+      0.035,
+      0.268,
+      [red, teal, wall, dark][i],
+    ).rotation.y = 0.07 * i;
+  }
+for (const u of [-0.648, 0.821]) {
+  b(front, u, 0.52, 0.342, 0.165, 0.01, 0.144, white).rotation.y = 0.23;
+  b(front, u, 0.541, 0.34, 0.064, 0.026, 0.121, dark, 0.006).rotation.y = -0.27;
 }
 b(front, 0.114, 0.547, 0.306, 0.576, 0.053, 0.221, dark);
 b(front, 0.114, 1.012, 0.226, 1.262, 0.736, 0.056, black, 0.017);
@@ -540,30 +611,179 @@ tile(
 b(front, 0.114, 0.62, 0.221, 0.152, 0.13, 0.042, black);
 block(-0.114, 1.965, 1.78, 0.47);
 b(front, 0.887, 1.035, 0.092, 0.274, 1.05, 0.165, "#af8b5a");
-for (let j = 0; j < 2; j++)
+for (let i = 0; i < 2; i++)
   obj(
     front,
-    new T.TorusGeometry(0.137, 0.032, 12, 48),
+    new T.TorusGeometry(0.124, 0.033, 12, 48),
     black,
-    0.818,
-    1.693 - j * 0.273,
-    0.158,
+    0.863,
+    1.985 - 0.268 * i,
+    0.157,
   );
-for (let i = 0; i < 4; i++) {
-  b(
+line(front, [0.4, 2.08, 0.107], [1.32, 2.08, 0.107], 0.007, black);
+oval(front, 0.863, 1.852, 0.19, 0.044, 0.044, 0.037, dark);
+b(front, 1.53, 1.435, 0.054, 0.957, 0.082, 0.052, wood);
+for (let i = 0; i < 4; i++)
+  line(
     front,
-    1.12 + i * 0.226,
-    0.979,
-    0.139,
-    0.245,
-    0.842,
-    0.218,
-    [dark, "#702834", black, dark][i],
-    0.095,
+    [1.15 + i * 0.243, 1.41, 0.092],
+    [1.15 + i * 0.243, 1.49, 0.123],
+    0.011,
+    black,
   );
-  oval(front, 1.12 + i * 0.226, 1.407, 0.123, 0.108, 0.066, 0.128, black);
-}
+b(
+  front,
+  1.179,
+  0.814,
+  0.171,
+  0.262,
+  1.226,
+  0.188,
+  "#713337",
+  0.089,
+).rotation.z = 0.051;
+for (let i = 0; i < 9; i++)
+  b(front, 1.746, 1.37 - i * 0.091, 0.166, 0.398, 0.119, 0.19, black, 0.056);
+for (const u of [1.534, 1.96])
+  b(front, u, 1.008, 0.227, 0.123, 0.735, 0.142, dark, 0.055).rotation.z =
+    u > 1.7 ? 0.12 : -0.12;
+oval(front, 1.394, 1.344, 0.218, 0.115, 0.112, 0.099, "#be182b");
+oval(front, 1.394, 1.258, 0.285, 0.109, 0.022, 0.108, "#a5182b").rotation.x =
+  0.46;
+// Textured foam roller and mat beside the console.
+b(scene, -0.56, 0.008, 1.403, 1.19, 0.012, 0.674, "#302e2c");
+cyl(scene, -0.767, 0.209, 1.59, 0.079, 0.397, "#afa83b");
+cyl(scene, -0.767, 0.409, 1.59, 0.061, 0.003, black);
+for (let i = 0; i < 13; i++)
+  cyl(
+    scene,
+    -0.767 + 0.075 * Math.sin(i * 0.483),
+    0.21,
+    1.59 + 0.075 * Math.cos(i * 0.483),
+    0.011,
+    0.392,
+    "#c4b84c",
+  );
+block(-0.767, 1.59, 0.164, 0.164);
 block(-1.49, 2.042, 0.94, 0.32);
+// Cross-braced bench and separate shoe rack.
+for (const u of [-0.14, 1.2])
+  line(left, [u, 0.045, 0.149], [1.06 - u, 0.337, 0.149], 0.014, white);
+for (const y of [0.08, 0.284, 0.51])
+  b(left, -0.036, y, 0.592, 0.421, 0.026, 0.323, black);
+for (const u of [-0.23, 0.16])
+  for (const v of [0.45, 0.738]) b(left, u, 0.26, v, 0.022, 0.52, 0.022, dark);
+block(-1.958, 0.036, 0.323, 0.421);
+function shoes(x, z, yaw, sole, upper) {
+  const pair = group(scene, x, 0.016, z, yaw);
+  for (const u of [-0.069, 0.069]) {
+    b(pair, u, 0.025, 0, 0.11, 0.049, 0.283, sole, 0.024);
+    oval(pair, u, 0.062, 0, 0.054, 0.043, 0.138, upper);
+    oval(pair, u, 0.084, -0.06, 0.055, 0.044, 0.071, upper);
+    oval(pair, u, 0.115, -0.067, 0.039, 0.018, 0.05, black);
+    for (let i = 0; i < 3; i++)
+      line(
+        pair,
+        [u - 0.029, 0.101, 0.004 + i * 0.017],
+        [u + 0.029, 0.101, 0.011 + i * 0.017],
+        0.003,
+        sole,
+      );
+  }
+}
+shoes(-1.527, 0.368, 0.275, wall, black);
+shoes(-0.846, 0.632, 0.22, "#714924", "#412a1d");
+// Braided round rug. The concentric stitching is drawn once on load.
+const rug = texture(
+  (g, w, h) => {
+    g.translate(w / 2, h / 2);
+    g.fillStyle = "#c8b399";
+    g.fillRect(-512, -512, 1024, 1024);
+    for (let r = 4; r <= 512; r += 9) {
+      g.beginPath();
+      g.arc(0, 0, r, 0, 2 * pi);
+      g.lineWidth = 10;
+      g.strokeStyle = r > 447 ? "#8b887d" : "#ab967c";
+      g.stroke();
+      g.strokeStyle = r > 447 ? "#dedbd1" : "#e4ceb0";
+      g.lineWidth = 6;
+      g.lineCap = "round";
+      g.beginPath();
+      for (let j = 0; j < Math.floor(0.57 * r); j++) {
+        const t = (j * 2 * pi) / Math.floor(0.57 * r);
+        g.moveTo((r - 2) * Math.cos(t), (r - 2) * Math.sin(t));
+        g.lineTo((r + 2) * Math.cos(t + 5 / r), (r + 2) * Math.sin(t + 5 / r));
+      }
+      g.stroke();
+    }
+  },
+  1024,
+  1024,
+);
+obj(
+  scene,
+  new T.CircleGeometry(0.836, 96),
+  new T.MeshStandardMaterial({ map: rug }),
+  0.192,
+  0.013,
+  0.352,
+).rotation.x = -R;
+// Scratching post, floor register and a black cat at the hall.
+const post = group(scene, 1.85, 0, 1.537);
+b(post, 0, 0.025, 0, 0.421, 0.046, 0.421, wood);
+b(post, 0, 0.439, 0, 0.151, 0.819, 0.151, "#bd9b73");
+for (let i = 0; i < 34; i++)
+  b(post, 0, 0.061 + 0.023 * i, 0, 0.156, 0.012, 0.156, "#d5ba94");
+b(post, 0, 0.86, 0, 0.215, 0.041, 0.215, wood);
+block(1.85, 1.537, 0.421, 0.421);
+b(scene, 1.172, 0.009, 2.03, 0.59, 0.014, 0.288, black);
+for (let i = 0; i < 26; i++)
+  b(scene, 0.902 + i * 0.021, 0.018, 2.03, 0.006, 0.006, 0.261, "#534e47");
+const cat = group(scene, 2.243, 0, 1.268, -1.91);
+const fur = "#1e1b21";
+oval(cat, 0, 0.247, 0, 0.105, 0.124, 0.226, fur);
+for (const u of [-0.062, 0.062])
+  for (const v of [-0.123, 0.133]) {
+    oval(cat, u, 0.137, v, 0.035, 0.129, 0.038, fur);
+    oval(cat, u, 0.028, v + 0.014, 0.036, 0.028, 0.055, fur);
+  }
+oval(cat, 0, 0.36, 0.186, 0.105, 0.099, 0.093, fur);
+for (const u of [-0.059, 0.059]) {
+  obj(
+    cat,
+    new T.ConeGeometry(0.049, 0.111, 12),
+    fur,
+    u,
+    0.443,
+    0.176,
+  ).rotation.z = -u * 5;
+  oval(cat, u * 0.67, 0.371, 0.272, 0.017, 0.012, 0.008, glow("#c7c958"));
+  oval(cat, u * 0.67, 0.371, 0.279, 0.004, 0.01, 0.004, black);
+}
+oval(cat, 0, 0.341, 0.28, 0.011, 0.007, 0.006, "#766265");
+obj(
+  cat,
+  new T.TubeGeometry(
+    new T.CatmullRomCurve3(
+      [
+        [0, 0.26, -0.15],
+        [0.05, 0.38, -0.273],
+        [0.064, 0.6, -0.31],
+        [0.025, 0.704, -0.28],
+        [-0.04, 0.735, -0.252],
+      ].map((v) => new T.Vector3(...v)),
+    ),
+    24,
+    0.028,
+    10,
+    false,
+  ),
+  fur,
+  0,
+  0,
+  0,
+);
+block(2.243, 1.268, 0.466, 0.215);
 // Camera, wall sliding and touch navigation.
 function mask(parent, width, height, floor = false) {
   const map = texture(
@@ -626,12 +846,13 @@ const keys = new Set(),
   views = [
     [-1.01, 1.13, -0.628, -0.244],
     [-1.105, 0.267, 0.505, -0.446],
-    [0.664, -0.697, 2.92, -0.16],
+    [0.664, -0.697, 2.92, -0.245],
     [0.05, 0.12, 0.337, -0.166],
+    [0.64, 1.19, -1.68, -0.23],
   ];
 function jump(i) {
   [x, z, yaw, pitch] = views[i];
-  eye = i === 3 ? 1.05 : 1.48;
+  eye = i === 3 ? 1.05 : i === 4 ? 1.15 : 1.48;
   dirty = true;
   document
     .querySelectorAll("nav button")
@@ -654,7 +875,7 @@ function free(a, c) {
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
   keys.add(k);
-  if ("1234".includes(k)) jump(+k - 1);
+  if ("12345".includes(k)) jump(+k - 1);
   if (k === "h") document.body.classList.toggle("hide");
 };
 onkeyup = (e) => keys.delete(e.key.toLowerCase());

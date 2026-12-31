@@ -14,3 +14,8 @@ test("shadow strength is bounded across the floor", () => {
       assert.ok(s >= 0 && s <= 1);
     }
 });
+test("new entry furniture casts shadows without closing the central path", () => {
+  assert.ok(distance(1.85, 0.45, 1.537) < 0);
+  assert.ok(distance(-0.767, 0.2, 1.59) < 0);
+  assert.ok(distance(0.64, 1.15, 1.19) > 0.4);
+});
