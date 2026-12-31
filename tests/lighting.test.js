@@ -19,3 +19,14 @@ test("new entry furniture casts shadows without closing the central path", () =>
   assert.ok(distance(-0.767, 0.2, 1.59) < 0);
   assert.ok(distance(0.64, 1.15, 1.19) > 0.4);
 });
+import { sx, sz, height, tvWidth, tvHeight, inch } from "../src/dimensions.js";
+test("interior dimensions and active TV rectangle match supplied sizes", () => {
+  for (const [a, b] of [
+    [5.1 * sx, 164 * inch],
+    [4.4 * sz, 156 * inch],
+    [height, 87 * inch],
+    [Math.hypot(tvWidth, tvHeight), 55 * inch],
+    [tvWidth / tvHeight, 16 / 9],
+  ])
+    assert.ok(Math.abs(a - b) < 1e-8);
+});

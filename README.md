@@ -27,6 +27,15 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 
 ## Calibration
 
-Units are metres. The floor origin is the room centre. Y points up, the sectional is toward negative Z and the entry door is on the negative X wall. The initial shell is estimated at 5.10 × 4.40 × 2.48 m. The guitar uses a 0.643 m nut-to-saddle length. Room dimensions remain unverified.
+Units are metres. The floor origin is the room centre. Y points up, the sectional is toward negative Z and the entry door is on the negative X wall. See src/dimensions.js for calibration.
 
-Update wall groups, floor, ceiling, camera limits and shadow masks together when changing dimensions. For furniture, update its geometry, block() footprint and corresponding solids entry together. Check all five camera presets after edits.
+### Reported dimensions (approximate)
+
+- Width along TV and sectional walls, 164 in (4.1656 m).
+- Length from TV to sectional, 13 ft (3.9624 m).
+- Floor to ceiling, 87 in (2.2098 m).
+- TV diagonal, 55 in. The active panel assumes 16:9. The bezel is estimated.
+
+The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
+
+Update furniture geometry, block() footprints and lighting proxies together. Verify all five views after edits.

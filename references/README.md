@@ -12,4 +12,4 @@ These nine WebP photos are private reference material. The local development ser
 - [2334.webp](2334.webp)
 - [2335.webp](2335.webp)
 
-Keep additional captures and measurements local unless explicitly approved. The original 2326.mp4 remains outside the repository.
+Keep additional captures local unless explicitly approved. The original 2326.mp4 remains outside the repository.

@@ -1,3 +1,4 @@
+import { height as ceilingY, sx, sz, tvWidth, tvHeight } from "./dimensions.js";
 import image_tall from "./textures/tall.jpg";
 import image_skull from "./textures/skull.jpg";
 import image_almond from "./textures/almond.jpg";
@@ -148,12 +149,13 @@ function light(x, y, z, power, color, range) {
   o.position.set(x, y, z);
   return o;
 }
+scene.scale.set(sx, 1, sz);
 // Room shell. Local positive Z points out from each wall into the room.
 const left = group(scene, -2.55, 0, 0, R),
   right = group(scene, 2.55, 0, 0, -R),
   back = group(scene, 0, 0, -2.2),
   front = group(scene, 0, 0, 2.2, pi);
-function panel(p, x, w, h = 2.48, y = h / 2) {
+function panel(p, x, w, h = ceilingY, y = h / 2) {
   b(p, x, y, -0.05, w, h, 0.1, wall);
   if (h > 2) b(p, x, 0.054, 0.014, w, 0.108, 0.028, white);
 }
@@ -161,11 +163,11 @@ panel(back, 0, 5.1);
 panel(left, 0, 4.4);
 panel(front, 0.51, 4.08);
 panel(front, -2.49, 0.12);
-panel(front, -1.98, 0.9, 0.38, 2.29);
+panel(front, -1.98, 0.9, ceilingY - 2.1, (ceilingY + 2.1) / 2);
 panel(right, -0.76, 2.88);
 panel(right, 1.97, 0.46);
-panel(right, 1.21, 1.06, 0.38, 2.29);
-b(scene, 0, 2.53, 0, 5.12, 0.1, 4.4, white);
+panel(right, 1.21, 1.06, ceilingY - 2.1, (ceilingY + 2.1) / 2);
+b(scene, 0, ceilingY + 0.05, 0, 5.12, 0.1, 4.4, white);
 // Staggered acoustic tiles, with a faint stipple on the face.
 const ceiling = texture(
   (g, w, h) => {
@@ -192,7 +194,7 @@ const ceiling = texture(
 tile(
   scene,
   0,
-  2.477,
+  ceilingY - 0.003,
   0,
   5.1,
   4.4,
@@ -237,15 +239,17 @@ function picture(p, x, y, w, h, name) {
   b(p, x, y, 0.026, w + 0.014, h + 0.014, 0.047, dark);
   tile(p, x, y, 0.051, w, h, name);
 }
-picture(left, 1.58, 1.61, 0.65, 1.38, "tall");
+picture(left, 1.58, 1.48, 0.65, 1.25, "tall");
 picture(back, -1.17, 1.62, 0.73, 0.94, "skull");
 picture(right, -1.44, 1.61, 1.22, 0.99, "almond");
 picture(right, -0.21, 1.61, 1, 0.51, "woods");
-picture(front, -0.95, 1.94, 0.76, 0.53, "dogs");
+picture(front, -0.95, 1.82, 0.76, 0.53, "dogs");
 b(right, 0.46, 1.42, 0.039, 0.166, 0.11, 0.07, white, 0.013);
 b(right, 0.44, 1.43, 0.078, 0.067, 0.05, 0.01, dark);
-cyl(right, 0.56, 2.26, 0.039, 0.077, 0.06, white).rotation.x = R;
-function windowBlind(p, x, w, bottom) {
+cyl(right, 0.56, 2.083, 0.039, 0.077, 0.06, white).rotation.x = R;
+function windowBlind(parent, x, w, bottom) {
+  const p = group(parent, 0, 0, 0);
+  p.scale.y = Math.min(1, (ceilingY - 0.115) / 2.24);
   b(p, x, 1.33, 0.034, w, 1.69, 0.055, "#131b24");
   for (let s of [-1, 1])
     b(p, x + (s * w) / 2, 1.33, 0.08, 0.068, 1.77, 0.098, white);
@@ -390,7 +394,9 @@ b(left, 0.29, 0.257, 0.902, 0.46, 0.514, 0.21, black, 0.044);
 b(left, 0.29, 0.424, 1.01, 0.24, 0.01, 0.008, glow("#395cff"));
 block(-1.65, -0.29, 0.22, 0.46);
 // Fender CD-100CE. Nut to saddle is 643 mm. Body outline estimated from the clip.
-const guitar = group(scene, -2.047, 0.098, -1.416, 0.652);
+const stand = group(scene, -2.047, 0.098, -1.416);
+stand.scale.set(1 / sx, 1, 1 / sz);
+const guitar = group(stand, 0, 0, 0, 0.652);
 guitar.rotation.x = -0.12;
 const outline = new T.Shape();
 outline.moveTo(0, 0);
@@ -587,7 +593,17 @@ for (const u of [-0.648, 0.821]) {
   b(front, u, 0.541, 0.34, 0.064, 0.026, 0.121, dark, 0.006).rotation.y = -0.27;
 }
 b(front, 0.114, 0.547, 0.306, 0.576, 0.053, 0.221, dark);
-b(front, 0.114, 1.012, 0.226, 1.262, 0.736, 0.056, black, 0.017);
+b(
+  front,
+  0.114,
+  1.012,
+  0.226,
+  (tvWidth + 0.024) / sx,
+  tvHeight + 0.024,
+  0.056,
+  black,
+  0.017,
+);
 const glass = texture((g) => {
   let a = g.createLinearGradient(0, 0, 480, 512);
   a.addColorStop(0, "#17151b");
@@ -604,8 +620,8 @@ tile(
   0.114,
   1.014,
   0.256,
-  1.232,
-  0.699,
+  tvWidth / sx,
+  tvHeight,
   new T.MeshBasicMaterial({ map: glass }),
 );
 b(front, 0.114, 0.62, 0.221, 0.152, 0.13, 0.042, black);
@@ -803,7 +819,7 @@ function mask(parent, width, height, floor = false) {
           const edge = Math.min(2.55 - Math.abs(x), 2.2 - Math.abs(z));
           const gap = floor
             ? edge
-            : Math.min(y, 2.48 - y, width * 0.5 - Math.abs(a));
+            : Math.min(y, ceilingY - y, width * 0.5 - Math.abs(a));
           const ao =
             0.51 * Math.exp(-Math.max(0, distance(x, y, z)) * 5.3) +
             0.25 * Math.exp(-Math.max(0, gap) * 6);
@@ -836,7 +852,7 @@ function mask(parent, width, height, floor = false) {
 }
 mask(scene, 5.1, 4.4, true);
 for (const a of [left, right, front, back])
-  mask(a, a === left || a === right ? 4.4 : 5.1, 2.48);
+  mask(a, a === left || a === right ? 4.4 : 5.1, ceilingY);
 let x,
   z,
   yaw,
@@ -845,7 +861,7 @@ let x,
 const keys = new Set(),
   views = [
     [-1.01, 1.13, -0.628, -0.244],
-    [-1.105, 0.267, 0.505, -0.446],
+    [-1.075, 0.267, 0.505, -0.446],
     [0.664, -0.697, 2.92, -0.245],
     [0.05, 0.12, 0.337, -0.166],
     [0.64, 1.19, -1.68, -0.23],
@@ -868,7 +884,7 @@ function free(a, c) {
     Math.abs(c) < 2.038 &&
     !obstacles.some(
       ([u, v, w, h]) =>
-        Math.abs(a - u) < w + 0.128 && Math.abs(c - v) < h + 0.128,
+        Math.abs(a - u) < w + 0.128 / sx && Math.abs(c - v) < h + 0.128 / sz,
     )
   );
 }
@@ -926,18 +942,18 @@ function frame(now) {
         pitch + dt * (keys.has("arrowup") - keys.has("arrowdown")),
       ),
     );
-    const a = x + v * (r * Math.cos(yaw) - f * Math.sin(yaw)),
-      c = z - v * (r * Math.sin(yaw) + f * Math.cos(yaw));
+    const a = x + (v * (r * Math.cos(yaw) - f * Math.sin(yaw))) / sx,
+      c = z - (v * (r * Math.sin(yaw) + f * Math.cos(yaw))) / sz;
     if (free(a, z)) x = a;
     if (free(x, c)) z = c;
     eye = Math.max(
       0.69,
-      Math.min(2.14, eye + dt * (keys.has("e") - keys.has("q"))),
+      Math.min(ceilingY - 0.12, eye + dt * (keys.has("e") - keys.has("q"))),
     );
     dirty = true;
   }
   if (dirty) {
-    cam.position.set(x, eye, z);
+    cam.position.set(x * sx, eye, z * sz);
     cam.rotation.set(pitch, yaw, 0, "YXZ");
     renderer.render(scene, cam);
     dirty = false;

@@ -1,6 +1,7 @@
+import { sx, sz, tvWidth, tvHeight } from "./dimensions.js";
 // Bake ambient contact and penumbra masks once. Simplified SDF solids
 // approximate the furniture; only the finished textures are drawn each frame.
-// Each solid is [center x,y,z, half extents x,y,z] in metres.
+// Each solid is [center x,y,z, half extents x,y,z] in plan coordinates.
 const solids = [
   [1.85, 0.441, 1.537, 0.078, 0.42, 0.078],
   [1.85, 0.024, 1.537, 0.21, 0.023, 0.21],
@@ -17,9 +18,16 @@ const solids = [
   [-1.65, 0.253, -0.29, 0.102, 0.253, 0.223],
   [-2.1, 1.05, 0.38, 0.216, 0.473, 0.232],
   [-0.114, 0.264, 1.965, 0.87, 0.264, 0.217],
-  [-0.114, 1.02, 1.97, 0.627, 0.364, 0.047],
+  [
+    -0.114,
+    1.02,
+    1.97,
+    (tvWidth + 0.024) / (2 * sx),
+    (tvHeight + 0.024) / 2,
+    0.047,
+  ],
   [-1.49, 0.999, 2.042, 0.456, 0.45, 0.119],
-  [-2.047, 0.335, -1.416, 0.132, 0.24, 0.136],
+  [-2.047, 0.335, -1.416, 0.132 / sx, 0.24, 0.136 / sz],
 ];
 for (const i of [-0.14, 1.2])
   for (const j of [0.132, 0.491])
@@ -28,9 +36,9 @@ export function distance(x, y, z) {
   let best = 10;
   for (let i = 0; i < solids.length; i++) {
     const a = solids[i],
-      u = Math.abs(x - a[0]) - a[3],
+      u = (Math.abs(x - a[0]) - a[3]) * sx,
       v = Math.abs(y - a[1]) - a[4],
-      w = Math.abs(z - a[2]) - a[5];
+      w = (Math.abs(z - a[2]) - a[5]) * sz;
     if (Math.max(u, v, w) > best) continue;
     const m = Math.max(0, u),
       n = Math.max(0, v),
@@ -46,7 +54,7 @@ export function penumbra(x, y, z, main) {
   const dx = main.position.x - x,
     dy = main.position.y - y,
     dz = main.position.z - z;
-  const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const len = Math.sqrt((dx * sx) ** 2 + dy * dy + (dz * sz) ** 2);
   let visibility = 1,
     s = 0.024;
   for (let i = 0; i < 18 && s < len; i++) {
