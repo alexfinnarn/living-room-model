@@ -51,7 +51,12 @@ function floating(parts) {
     for (let j = 0; j < i; j++)
       if (find(i) !== find(j) && touching(a, parts[j])) root[find(i)] = find(j);
   });
-  const groups = Map.groupBy(parts, (_, i) => find(i));
+  const groups = new Map();
+  parts.forEach((part, i) => {
+    const key = find(i);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(part);
+  });
   return [...groups.values()]
     .sort((a, b) => b.length - a.length)
     .slice(1)

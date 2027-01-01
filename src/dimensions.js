@@ -1,26 +1,48 @@
-// Approximate interior dimensions supplied by the occupant.
+// Room measurements and furniture estimates.
+// Units are metres. Y points up, the sectional is toward negative Z, and the
+// entry door is on the negative X wall.
+
 export const inch = 0.0254;
+
+// --- Measured / supplied interior dimensions (approximate) ---
 export const width = 164 * inch;
 export const length = 13 * 12 * inch;
 export const height = 87 * inch;
+
 // Occupant measurements in local room axes, independent of the living room grid.
 export const musicRoom = {
   width: 115 * inch,
   length: 151 * inch,
   height: 93 * inch,
 };
+
 // Approximate hallway length reported by the occupant for the planned extension.
 export const hallwayLength = 77 * inch;
-// Original plan coordinates to metres. Vertical positions already use metres.
+
+// Legacy 5.10 x 4.40 plan-grid to metres scale factors. Vertical coordinates
+// already use metres. Objects that must keep true proportions divide by sx/sz.
 export const sx = width / 5.1,
   sz = length / 4.4;
+
 const diagonal = 55 * inch;
 export const tvWidth = (diagonal * 16) / Math.hypot(16, 9);
 export const tvHeight = (tvWidth * 9) / 16;
-// The coat stand's estimates are in coatstand.js.
 
-// Estimates scaled against the sectional in references 2329 and 2330. Centres are
-// in plan coordinates. Width runs along X, depth along Z, all sizes in metres.
+// --- Shared wall hardware ---
+// Coat hook rail on the front (TV) wall in local coordinates. X is in plan
+// units along the front wall toward the entry door; heights are in metres.
+export const entryHooks = {
+  firstX: 1.15,
+  spacing: 0.243,
+  railY: 1.435,
+  hookY: 1.418,
+};
+
+// --- Estimated furniture dimensions (scaled from references) ---
+// The coat stand's estimates live in coatstand.js.
+
+// Scaled against the sectional in references 2329 and 2330. Centres are in plan
+// coordinates. Width runs along X, depth along Z, all sizes in metres.
 export const ottoman = {
   x: -0.06,
   z: -0.62,
@@ -28,6 +50,7 @@ export const ottoman = {
   depth: 0.8,
   height: 0.5,
 };
+
 export const coffeeTable = {
   x: 1.153,
   z: -0.64,
@@ -35,8 +58,9 @@ export const coffeeTable = {
   depth: 0.9,
   height: 0.45,
 };
-// Estimate from references 2348 and 2349, scaled against the TV and the wall.
-// The top overhangs the legs, so this is the size of the top.
+
+// Scaled against the TV and the wall in references 2348 and 2349. The top
+// overhangs the legs, so this is the size of the top.
 export const mediaStand = {
   x: -0.114,
   z: 1.943,
@@ -44,7 +68,8 @@ export const mediaStand = {
   depth: 0.4,
   height: 0.59,
 };
-// Sizes fitted to reference 2332 against the ceiling height, good to about 2 cm.
+
+// Fitted to reference 2332 against the ceiling height, good to about 2 cm.
 // Every part is square. Depth in the room was the least certain.
 export const scratchingPost = {
   x: 1.85,

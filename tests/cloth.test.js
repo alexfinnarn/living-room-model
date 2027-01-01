@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./scene.js";
-import { distance } from "../src/lighting.js";
-import { mediaStand } from "../src/dimensions.js";
+import { entryHooks, mediaStand } from "../src/dimensions.js";
 const { scene, sx, sz, T, unwrapUVs, free } = await load();
 const clothes = [];
 scene.traverse((o) => {
@@ -10,7 +9,9 @@ scene.traverse((o) => {
 });
 const corners = clothes.map((o) => new T.Box3().setFromObject(o, true));
 // Hooks 1, 4 and 3 hold the hoodie, softshell and puffer.
-const hooks = [0, 3, 2].map((i) => -(1.15 + i * 0.243) * sx);
+const hooks = [0, 3, 2].map(
+  (i) => -(entryHooks.firstX + i * entryHooks.spacing) * sx,
+);
 test("each garment hangs from its own hook, clear of the floor and the wall", () => {
   assert.equal(clothes.length, 3);
   corners.forEach(({ min, max }, i) => {
@@ -38,11 +39,10 @@ test("clothes stay out of the carton and the console", () => {
     }
   }
 });
-test("footprint and lighting proxy cover the clothes", () => {
+test("footprint covers the clothes", () => {
   for (const { min, max } of corners)
     for (const x of [min.x, max.x]) {
       assert.equal(free(x / sx, min.z / sz), false);
-      assert.ok(distance(x / sx, 0.9, (min.z + max.z) / 2 / sz) < 0);
     }
 });
 test("cloth takes few pieces of the light map when laid out flat", () => {

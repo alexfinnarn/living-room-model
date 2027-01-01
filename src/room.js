@@ -7,6 +7,7 @@ import layout from "./baked/layout.bin";
 import * as T from "three/webgpu";
 const $ = (s) => document.querySelector(s),
   cam = new T.PerspectiveCamera(72, 1, 0.025, 30);
+// Startup: WebGPU renderer with automatic WebGL 2 fallback.
 const renderer = new T.WebGPURenderer({
   canvas: $("canvas"),
   antialias: true,
@@ -17,7 +18,9 @@ renderer.toneMappingExposure = 2.8;
 let dirty = true;
 loading.onProgress = () => (dirty = true);
 const loaded = new Promise((done) => (loading.onLoad = done));
-// Baked light. The image stores irradiance divided by scale.
+
+// Attach the pre-baked ray-traced light map. The image stores irradiance
+// divided by scale; UV1 layouts are stored separately so packing matches.
 async function illuminate() {
   if (!(await applyLayout(lit, layout))) {
     console.warn("The baked light does not fit this scene. Run npm run bake.");
@@ -68,6 +71,8 @@ document
   .querySelectorAll("nav button")
   .forEach((v, i) => (v.onclick = () => jump(i)));
 onkeydown = (e) => {
+  // Let browser/OS shortcuts (Cmd+H, Cmd+1, Ctrl+R, etc.) pass through.
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   let k = e.key.toLowerCase();
   keys.add(k);
   if ("12345".includes(k)) jump(+k - 1);
@@ -105,6 +110,7 @@ function resize() {
   cam.updateProjectionMatrix();
   dirty = true;
 }
+// Render on demand when input, resize, or texture loading marks the frame dirty.
 let prev = 0;
 function frame(now) {
   const dt = Math.min(0.055, (now - prev) / 1000);

@@ -8,3 +8,4 @@ references/*
 *.mov
 src/app.js
 /.codex-attachments/
+browser-captures/

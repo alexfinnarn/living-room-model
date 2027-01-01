@@ -6,7 +6,7 @@ Edit src and build.js, then rebuild dist. Keep source video and additional calib
 
 ## Verification
 
-Run npm test and npm run build after changes. For visual changes inspect all five views and test movement near moved objects. Keep collision footprints and SDF lighting proxies aligned with visible geometry. Add regression tests for new dimensions, geometry constraints and interactions as the model grows. See README.md for units and axes.
+Run npm test and npm run build after changes. For visual changes inspect all five views and test movement near moved objects. Keep collision footprints aligned with visible geometry, and preserve mesh creation order in src/scene/ (or re-bake src/baked/). Add regression tests for new dimensions, geometry constraints and interactions as the model grows. See README.md for units and axes.
 
 ## Shell
 
