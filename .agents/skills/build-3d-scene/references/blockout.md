@@ -33,6 +33,14 @@ Count parts from an enlarged crop, and confirm in a second photo.
 - Use a plain box for anything uncertain, and name it as a stand-in.
 - Seed any randomness so that two loads give the same picture.
 
+## Movement and phones
+
+Test on a real phone early if anyone will use one. An emulated phone finds layout mistakes, but not buttons that are hard to hit or a page that runs out of memory.
+
+- Give touch controls for walking and looking. Make walking buttons at least 64 px and other buttons at least 44 px, and keep them clear of the screen's edges.
+- Holding a button must keep walking and must not select text or open a menu.
+- Check upright and sideways. Sideways leaves little height, so put the controls in one row.
+
 ## Layout checks
 
 Automate the first four. They catch mistakes that a picture hides.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import * as T from "three";
 import {
   measure,
@@ -432,4 +432,28 @@ test("files used by both skills are the same in each", async () => {
       await at("refine-3d-scene", file),
       file + " differs. Copy the newer one over the other.",
     );
+});
+test("links inside the skills lead somewhere", async () => {
+  const slug = (title) =>
+    title
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .replace(/\s/g, "-");
+  for (const skill of ["build-3d-scene", "refine-3d-scene"]) {
+    const top = `.agents/skills/${skill}/`,
+      guides = (await readdir(top + "references")).map(
+        (f) => "references/" + f,
+      );
+    for (const file of ["SKILL.md", ...guides]) {
+      const text = await readFile(top + file, "utf8");
+      for (const [, link] of text.matchAll(/\]\((?!https?:)([^)]+)\)/g)) {
+        const [path, anchor] = link.split("#"),
+          base = path ? file.replace(/[^/]*$/, "") + path : file,
+          found = await readFile(top + base, "utf8"),
+          titles = [...found.matchAll(/^#+ (.+)$/gm)].map(([, t]) => slug(t));
+        assert.ok(!anchor || titles.includes(anchor), `${file}: ${link}`);
+      }
+    }
+  }
 });
