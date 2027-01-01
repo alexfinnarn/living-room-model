@@ -20,6 +20,8 @@ test("new entry furniture casts shadows without closing the central path", () =>
   assert.ok(distance(0.64, 1.15, 1.19) > 0.4);
 });
 import {
+  hallwayLength,
+  musicRoom,
   sx,
   sz,
   height,
@@ -38,6 +40,14 @@ test("interior dimensions and active TV rectangle match supplied sizes", () => {
     [tvWidth / tvHeight, 16 / 9],
   ])
     assert.ok(Math.abs(a - b) < 1e-8);
+});
+test("approximate hallway length converts to metres", () => {
+  assert.ok(Math.abs(hallwayLength - 1.9558) < 1e-8);
+});
+test("music room measurements convert to metres", () => {
+  assert.ok(Math.abs(musicRoom.width - 2.921) < 1e-8);
+  assert.ok(Math.abs(musicRoom.length - 3.8354) < 1e-8);
+  assert.ok(Math.abs(musicRoom.height - 2.3622) < 1e-8);
 });
 test("ottoman and coffee table stand clear of the sectional and each other", () => {
   const box = ({ x, z, width, depth }) => ({

@@ -3,6 +3,14 @@ export const inch = 0.0254;
 export const width = 164 * inch;
 export const length = 13 * 12 * inch;
 export const height = 87 * inch;
+// Occupant measurements in local room axes, independent of the living room grid.
+export const musicRoom = {
+  width: 115 * inch,
+  length: 151 * inch,
+  height: 93 * inch,
+};
+// Approximate hallway length reported by the occupant for the planned extension.
+export const hallwayLength = 77 * inch;
 // Original plan coordinates to metres. Vertical positions already use metres.
 export const sx = width / 5.1,
   sz = length / 4.4;

@@ -33,14 +33,22 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 
 Units are metres. The floor origin is the room centre. Y points up, the sectional is toward negative Z and the entry door is on the negative X wall. See src/dimensions.js for calibration.
 
-### Reported dimensions (approximate)
+### Living room · reported dimensions (approximate)
 
 - Width along TV and sectional walls, 164 in (4.1656 m).
 - Length from TV to sectional, 13 ft (3.9624 m).
 - Floor to ceiling, 87 in (2.2098 m).
 - TV diagonal, 55 in. The active panel assumes 16:9. The bezel is estimated.
 
-### Estimated furniture
+### Music room · reported measurements
+
+The second room measures 115 in wide (2.9210 m), 151 in long (3.8354 m) and 93 in high (2.3622 m). These are local dimensions for the planned extension. Its orientation and doorway position relative to the hall remain unconfirmed.
+
+### Hallway · approximate length
+
+The reported length is about 77 in (1.96 m). The width and doorway offsets remain unconfirmed. The current scene still uses a shallow passage.
+
+### Estimated living room furniture
 
 - Ottoman, 1.00 × 0.80 m and 0.50 m high.
 - Coffee table, 0.55 × 0.90 m and 0.45 m high.
@@ -58,4 +66,5 @@ Update furniture geometry, block() footprints and lighting proxies together, the
 - [Earlier SDF lighting, equations and known limitations](docs/sdf-lighting.md)
 - [Editing an object and verifying all five views](docs/editing.md)
 - [Techniques for improving fidelity](docs/fidelity-techniques.md)
+- Skills for [building](.agents/skills/build-3d-scene/SKILL.md) and [refining](.agents/skills/refine-3d-scene/SKILL.md) a 3D scene, and [the experiments that test them](plans/04-refine-3d-scene.md)
 - [Proposed work and acceptance checks](plans/README.md)
