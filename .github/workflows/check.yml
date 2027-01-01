@@ -29,3 +29,26 @@ jobs:
       # Fails when the scene changed after the last npm run bake.
       - run: npm test
       - run: npm run build
+      # The site is the same single file that opens offline.
+      - run: mkdir site && cp dist/Living-Room.html site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push'
+        with:
+          path: site
+
+  # Publishes main once the checks pass. Skipped while Pages is off in the
+  # repository settings.
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
