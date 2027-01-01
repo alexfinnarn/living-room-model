@@ -321,6 +321,18 @@ Joining them took some work that no single run could show:
 
 **For later rounds.** The project has changed, so new runs start from a better room, and the evaluation tasks for these five objects no longer fit it.
 
+### Outdoors, options and ready-made assets · 1 January 2027
+
+Added to the build skill at Alex's request, for the shipping container. This is an exception to "edit for a reason", because no agent run called for it. The container will be its first real use.
+
+| Added | How it was checked |
+| --- | --- |
+| [Ready-made assets](../.agents/skills/build-3d-scene/references/assets.md): which libraries, their licences, how to fetch, fit and shrink | The Poly Haven lookups work, and its example sizes come from them. No asset has been downloaded, and only a summary of Fab's licence could be read |
+| [Outdoors](../.agents/skills/build-3d-scene/references/outdoors.md): what to measure and photograph, ground, sun and sky | A throwaway box on grass under a computed sky. The first draft's advice washed it out, so a rule for balancing sun and sky was added |
+| [Options](../.agents/skills/build-3d-scene/references/options.md): keeping today's state, one record per option, fair comparison | The same box with no siding, white siding and blue siding. Openings and combined options were not tried |
+| Phone controls, in [blockout](../.agents/skills/build-3d-scene/references/blockout.md#movement-and-phones) | From the room, where the first buttons were too small on Alex's phone |
+| `scene shoot` and `scene walk` open pages that load as modules, and take a `query` for the address | The trial failed without the first. Both now work there, and the living room still opens |
+
 ### Ideas waiting for a reason
 
 From the SceneAnything paper and OpenSceneAnything, an independent copy of its method. The paper's [supplement](https://research.nvidia.com/labs/rtr/project/sceneanything/supplementary.pdf) says nothing about cloth. NVIDIA's page shows a kitchen, a gym and a lobby with Blender files, but three indoor scenes, two of a library and that lobby, are left out of its main score table because the rival methods failed on them. The copy has not run unattended on real video. Before any agent used version 3, it gained a short paragraph on blind comparison, a sentence on turning video, and a way to place objects from where they touch the floor, which both stand agents had worked out for themselves. The rest waits until a run shows the need.

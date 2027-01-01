@@ -143,12 +143,15 @@ export async function open(url, size = [1200, 800]) {
 }
 
 // Serve the project's page with extra code at the end of its entry file.
-async function serve({ entry, html, script, loader, add = "" }) {
+async function serve({ entry, html, script, loader, add = "", query = "" }) {
+  const page = await readFile(html, "utf8");
+  // A module may wait at its top level, which the older format does not allow.
+  const format = /<script[^>]*type=["']?module/i.test(page) ? "esm" : "iife";
   const esbuild = createRequire(resolve("package.json")).resolve("esbuild");
   const { build } = await import(pathToFileURL(esbuild));
   const path = resolve(entry);
   const { outputFiles } = await build({
-    ...{ entryPoints: [path], bundle: true, write: false, format: "iife" },
+    ...{ entryPoints: [path], bundle: true, write: false, format },
     loader,
     plugins: [
       {
@@ -165,7 +168,6 @@ async function serve({ entry, html, script, loader, add = "" }) {
       },
     ],
   });
-  const page = await readFile(html);
   const server = createServer(({ url }, res) =>
     url.split("?")[0].endsWith("/" + script)
       ? res
@@ -174,7 +176,7 @@ async function serve({ entry, html, script, loader, add = "" }) {
       : res.setHeader("content-type", "text/html").end(page),
   );
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { server, url: `http://127.0.0.1:${server.address().port}/` };
+  return { server, url: `http://127.0.0.1:${server.address().port}/${query}` };
 }
 
 async function scene(setup) {
@@ -203,12 +205,13 @@ const SETUP = `look.json describes the page:
     "loader": { ".jpg": "dataurl" },
     "add": "window.look = (x, y, z, yaw, pitch, fov) => {...};
             window.where = () => [x, y, z];",
+    "query": "?siding=white",     put after the address, if the page reads it
     "ready": "window.loaded",     true once everything has loaded
     "size": [1200, 800]
   }
 "add" is placed after the entry file's own code, so it can reach the camera and
 nothing in the project changes. To open a page that already has look and where,
-give "url" in place of the first five.
+give "url" in place of the first six.
 
 A camera is x,y,z,yaw,pitch[,fov]. Any further numbers, such as roll, are passed
 on to look as well. Set CHROME if Chrome is not found.`;
