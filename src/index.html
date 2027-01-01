@@ -12,6 +12,8 @@
       font: 13px system-ui;
       overflow: hidden;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
     canvas {
       width: 100vw;
@@ -52,11 +54,17 @@
       padding: 10px 17px;
       touch-action: none;
     }
-    button:hover,
     .on,
     button:active {
       background: #f4e3c7;
       color: #302214;
+    }
+    /* On a touch screen, hover would stay lit after the finger lifts. */
+    @media (hover: hover) {
+      button:hover {
+        background: #f4e3c7;
+        color: #302214;
+      }
     }
     aside {
       margin: 7px auto;
@@ -77,21 +85,42 @@
       section {
         display: flex;
         justify-content: center;
-        margin-top: 8px;
-        gap: 5px;
-      }
-      section button {
-        background: #191614ef;
-        font-size: 18px;
+        margin-top: 10px;
+        gap: 10px;
       }
       aside {
         display: none;
       }
       button {
-        padding: 9px 7px;
+        min-height: 44px;
+        padding: 9px 12px;
+      }
+      /* Held down with a thumb while walking. */
+      section button {
+        width: min(72px, 20vw);
+        height: 64px;
+        padding: 0;
+        border: 1px solid #ffffff40;
+        background: #191614ef;
+        font-size: 32px;
+        line-height: 1;
+      }
+      section button:active {
+        background: #f4e3c7;
       }
       footer {
         bottom: 10px;
+      }
+    }
+    /* A phone on its side has little height, so use one row. */
+    @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      section {
+        margin-top: 0;
       }
     }
   </style>
