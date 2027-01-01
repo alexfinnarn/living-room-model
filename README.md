@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory and listens only on loopback. Run `npm test` to check the scene and `npm run build` to regenerate the single offline HTML file.
+Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory and listens only on loopback. Run `npm test` to check the scene, `npm run build` to regenerate the single offline HTML file, and `npm run test:browser` to verify the built file in headless Chrome (pass `-- --out <dir>` to save the five views as PNGs).
 
 The light in the room is computed ahead of time. After moving, resizing or recolouring anything, or changing a lamp, run `npm run bake` and open the address it prints in a browser with WebGPU, such as Chrome. It takes about 85 seconds, saves to src/baked and stops. `npm test` fails while the saved light is out of date, but it does not notice changes to pictures or drawn textures. See [Baking the light](docs/baking.md).
 
@@ -21,14 +21,13 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 
 ## Editing the room
 
-- src/scene.js builds the Three.js scene, materials, lamps and collision footprints.
-- src/coats.js shapes the hats, helmet and hoodie on the coat stand. src/coatstand.js holds its post, pegs and legs.
+- src/scene.js assembles the room from modular builders in src/scene/ (context.js, random.js, shell.js, seating.js, entry.js, corners.js, media-wall.js, floor-details.js).
+- src/coats.js shapes the hats, helmet and hoodie on the coat stand, with procedural textures in src/scene/coat-textures.js. src/coatstand.js holds its post, pegs and legs.
 - cloth/hoodie.js works out how the hoodie hangs and saves it to src/hoodie.json. Run `npm run hoodie` after changing the pattern or the pegs, then bake.
 - src/quilt.js shapes folded cloth, such as the quilt and the throw on the sectional.
 - src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
 - bake.js and bake/ trace the light. src/baked holds the result, and src/lightmap.js attaches it to the scene.
 - drape.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
-- src/lighting.js describes the furniture as signed distances to simplified boxes. The room no longer draws with it. The tests still use it.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
 - build.js bundles assets and Three.js with esbuild. dist is generated.
 - Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
@@ -76,10 +75,11 @@ They were judged against the hook rail in references 2327 and 2334. Nothing was 
 
 The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel, media stand, coat stand, scratching post and guitar bypass horizontal stretching.
 
-Update furniture geometry, block() footprints and lighting proxies together, then bake again. Verify all five views after edits.
+Update furniture geometry and addObstacle() footprints together, then bake again. Verify all five views after edits.
 
 ## Documentation and plans
 
+- [Architecture and module map](docs/architecture.md)
 - [Reconstruction and rendering](docs/README.md)
 - [Baking the light](docs/baking.md)
 - [Earlier SDF lighting, equations and known limitations](docs/sdf-lighting.md)

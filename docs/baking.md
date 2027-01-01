@@ -29,11 +29,11 @@ Nothing in src/baked changes until the whole result has arrived, so a failed or 
 
 Add `?samples=64` to the address for a rougher result in about 17 seconds. It is useful while placing furniture or adjusting lamps. `npm test` accepts a preview, so before committing check that [lightmap.json](../src/baked/lightmap.json) says `"samples":640`.
 
-Two bakes of the same room are not identical. The rays and some textures are random, so lightmap.webp and its scale change slightly every time. layout.bin and scene.json stay the same.
+Two bakes of the same room are not identical because the ray tracer is random, so lightmap.webp and its scale change slightly every time. layout.bin, scene.json, and all procedural canvas textures stay the same.
 
 ## Adjust the lamps
 
-A lamp is any mesh whose material comes from `glow(colour, power, shown)` in [scene.js](../src/scene.js). The bake treats every unlit `MeshBasicMaterial` as a light, so use `glow` for those.
+A lamp is any mesh whose material comes from `glow(colour, power, shown)` in [src/scene/context.js](../src/scene/context.js). The bake treats every unlit `MeshBasicMaterial` as a light, so use `glow` for those.
 
 - **power** is how strongly it lights the room during the bake.
 - **shown** is how bright the lamp itself looks in the finished room. It does not change the light it gives.

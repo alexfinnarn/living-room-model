@@ -1,6 +1,6 @@
 # Signed distance fields in this room
 
-> **No longer used for drawing.** [Baked light](baking.md) replaced the masks and radial patches described here. [lighting.js](../src/lighting.js) and its tests remain as a coarse solid model of the furniture. `mask()` has been removed from room.js, so its links below describe earlier code.
+> **Historical reference only.** [Baked light](baking.md) replaced the masks and radial patches described here. `src/lighting.js` and `tests/lighting.test.js` have been removed; this page documents the earlier approach and its equations.
 
 The original forest experiment marched camera rays through a WGSL distance field. In this room Three.js rasterizes the visible meshes. JavaScript marches **lighting rays** through a small set of invisible boxes once at startup. A chair can therefore have a detailed mesh, a coarse lighting shape and a separate walking boundary.
 

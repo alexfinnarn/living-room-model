@@ -4,7 +4,7 @@
 // Y points up and Z points out from the wall.
 import { mkdir, writeFile } from "node:fs/promises";
 import { packCloth } from "./src/cloth.js";
-import { mediaStand, sx, sz } from "./src/dimensions.js";
+import { entryHooks, mediaStand, sx, sz } from "./src/dimensions.js";
 const spacing = 0.0125,
   thickness = 0.011,
   step = 1 / 900,
@@ -12,7 +12,11 @@ const spacing = 0.0125,
 const mix = (a, b, t) => a + (b - a) * t,
   smooth = (t) => ((t = Math.min(1, Math.max(0, t))), t * t * (3 - 2 * t));
 // Hooks 1, 3 and 4 along the rail. The cap has the second one.
-const hook = (i) => [(1.15 + i * 0.243) * sx, 1.418, 0.1];
+const hook = (i) => [
+  (entryHooks.firstX + i * entryHooks.spacing) * sx,
+  entryHooks.hookY,
+  0.1,
+];
 // Solid neighbours as [min corner, max corner]. They match src/scene.js.
 const boxes = [
   [
