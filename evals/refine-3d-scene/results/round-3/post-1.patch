@@ -1,0 +1,476 @@
+diff --git a/README.md b/README.md
+index d6aac22..e9146b9 100644
+--- a/README.md
++++ b/README.md
+@@ -52,10 +52,11 @@ The reported length is about 77 in (1.96 m). The width and doorway offsets remai
+ 
+ - Ottoman, 1.00 × 0.80 m and 0.50 m high.
+ - Coffee table, 0.55 × 0.90 m and 0.45 m high.
++- Scratching post, 0.41 m square base and 0.84 m high, with a 0.146 m square column.
+ 
+-Both were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
++The ottoman and table were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. The post was fitted to reference 2332 using the ceiling height, to within about 2 cm. In that photo it stands about 0.18 m closer to the hall wall than in the model, where the doorways and floor register around it are also placed differently. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
+ 
+-The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
++The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel, guitar and scratching post bypass horizontal stretching.
+ 
+ Update furniture geometry, block() footprints and lighting proxies together, then bake again. Verify all five views after edits.
+ 
+diff --git a/docs/README.md b/docs/README.md
+index 9d32acd..b6dd245 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -24,11 +24,12 @@ The room is a manually modeled Three.js scene. Photographs guided placement, vid
+ | Active TV area | 55-inch diagonal, assumed 16∶9 | About 1.218 × 0.685 m |
+ | Guitar | Fender CD-100CE nominal nut-to-saddle length | 0.643 m |
+ | Ottoman and coffee table | Scaled against the sectional in 2329 and 2330 | 1.00 × 0.80 m and 0.55 × 0.90 m |
++| Scratching post | Fitted to 2332 using the ceiling height | 0.41 m square base, 0.84 m high |
+ | Sofa, doors, offsets and other furniture | Visual estimates | Inspect against new measurements |
+ 
+ A plan point `[x, y, z]` becomes `[x * sx, y, z * sz]` metres. Here `sx = 4.1656 / 5.10` and `sz = 3.9624 / 4.40`. A metre along X therefore occupies about 1.224 plan units. Heights already use metres. When adding an object of known width, identify the world axis first. A side wall's horizontal axis runs along world Z.
+ 
+-The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand cancels both horizontal scales before rotating the guitar. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
++The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand cancels both horizontal scales before rotating the guitar, and the scratching post cancels them to stay square. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
+ 
+ ## From source to pixels
+ 
+diff --git a/docs/editing.md b/docs/editing.md
+index b7af57c..95b6e1f 100644
+--- a/docs/editing.md
++++ b/docs/editing.md
+@@ -4,10 +4,10 @@
+ 
+ Use this as an exercise in a working branch. The example leaves the checked-in scene unchanged.
+ 
+-1. Find the post group in [scene.js](../src/scene.js). Its centre is at plan X = 1.85, Z = 1.537. Moving it 10 cm toward the room centre along X gives `1.85 - 0.10 / sx`, approximately 1.728. Keep Z unchanged.
+-2. Update the group's X and the corresponding `block()` call. The footprint uses **full** width and depth. The helper halves them for collision checks. The camera adds another 0.128 m of clearance on each side.
+-3. In [lighting.js](../src/lighting.js) update both boxes at that centre. They no longer affect the picture, but the tests use them. One represents the narrow column and the other represents the broad base. Their sizes are already **half** extents. This group is attached to the scene. For an object attached to a wall, rotate and translate its local centre into plan coordinates before updating its boxes.
+-4. Update the post test to probe the new centre. Also probe a point beside the column and verify that it is outside. A point on the old base can still be inside the moved base, so test at column height.
++1. Find `scratchingPost` in [dimensions.js](../src/dimensions.js). Its centre is at plan X = 1.85, Z = 1.6. Moving it 10 cm toward the room centre along X gives `1.85 - 0.10 / sx`, approximately 1.728. Keep Z unchanged.
++2. The mesh, the `block()` footprint in [scene.js](../src/scene.js) and the distance field in [lighting.js](../src/lighting.js) all read that entry, so nothing else needs the new position. The footprint uses **full** width and depth. The helper halves them for collision checks. The camera adds another 0.128 m of clearance on each side.
++3. For an object whose numbers are written in place, update the group, its `block()` call and its boxes in lighting.js together. Box sizes there are already **half** extents. For an object attached to a wall, rotate and translate its local centre into plan coordinates before updating its boxes.
++4. The post test probes the centre, a point beside the column and a point on the base. It follows the same entry. For another object add probes like these, and test at column height, because a point on the old base can still be inside the moved base.
+ 5. [Bake the light again](baking.md) with `npm run bake`. Until then the old shadow stays where it was and `npm test` reports that the scene changed after the bake.
+ 6. Rebuild and inspect the Hall view. Walk toward the post, slide past its sides and check the gap between the base, register and side table. Look for an abandoned dark patch at the old position.
+ 
+diff --git a/src/dimensions.js b/src/dimensions.js
+index 9370be9..eadc9e3 100644
+--- a/src/dimensions.js
++++ b/src/dimensions.js
+@@ -33,3 +33,14 @@ export const coffeeTable = {
+   depth: 0.9,
+   height: 0.45,
+ };
++// Sizes fitted to reference 2332 against the ceiling height, good to about 2 cm.
++// Every part is square. Depth in the room was the least certain.
++export const scratchingPost = {
++  x: 1.85,
++  z: 1.6,
++  height: 0.84,
++  base: 0.41,
++  collar: 0.178,
++  column: 0.146,
++  cap: 0.182,
++};
+diff --git a/src/lighting.js b/src/lighting.js
+index 74aa4d6..d731a0c 100644
+--- a/src/lighting.js
++++ b/src/lighting.js
+@@ -5,13 +5,12 @@ import {
+   tvHeight,
+   ottoman,
+   coffeeTable,
++  scratchingPost,
+ } from "./dimensions.js";
+ // Bake ambient contact and penumbra masks once. Simplified SDF solids
+ // approximate the furniture; only the finished textures are drawn each frame.
+ // Each solid is [center x,y,z, half extents x,y,z] in plan coordinates.
+ const solids = [
+-  [1.85, 0.441, 1.537, 0.078, 0.42, 0.078],
+-  [1.85, 0.024, 1.537, 0.21, 0.023, 0.21],
+   [2.243, 0.228, 1.268, 0.213, 0.132, 0.098],
+   [-0.767, 0.209, 1.59, 0.079, 0.195, 0.079],
+   [-1.958, 0.259, 0.036, 0.16, 0.257, 0.209],
+@@ -48,6 +47,14 @@ for (const { x, z, width, depth, height } of [ottoman, coffeeTable])
+     height / 2,
+     depth / (2 * sz),
+   ]);
++{
++  const { x, z, height, base, column } = scratchingPost;
++  for (const [tall, w] of [
++    [height, column],
++    [0.016, base],
++  ])
++    solids.push([x, tall / 2, z, w / (2 * sx), tall / 2, w / (2 * sz)]);
++}
+ export function distance(x, y, z) {
+   let best = 10;
+   for (let i = 0; i < solids.length; i++) {
+diff --git a/src/scene.js b/src/scene.js
+index 6fc7421..df76dfd 100644
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -6,6 +6,7 @@ import {
+   tvHeight,
+   ottoman,
+   coffeeTable,
++  scratchingPost,
+ } from "./dimensions.js";
+ import image_tall from "./textures/tall.jpg";
+ import image_skull from "./textures/skull.jpg";
+@@ -805,14 +806,285 @@ obj(
+   0.0065,
+   0.352,
+ );
+-// Scratching post, floor register and a black cat at the hall.
+-const post = group(scene, 1.85, 0, 1.537);
+-b(post, 0, 0.025, 0, 0.421, 0.046, 0.421, wood);
+-b(post, 0, 0.439, 0, 0.151, 0.819, 0.151, "#bd9b73");
+-for (let i = 0; i < 34; i++)
+-  b(post, 0, 0.061 + 0.023 * i, 0, 0.156, 0.012, 0.156, "#d5ba94");
+-b(post, 0, 0.86, 0, 0.215, 0.041, 0.215, wood);
+-block(1.85, 1.537, 0.421, 0.421);
++// Scratching post. A square column in ribbed sisal carpet, clawed to fluff halfway
++// up, between a collar on the base and a cap. Shaped after reference 2332.
++{
++  const { x, z, height, base, collar, column, cap } = scratchingPost,
++    post = group(scene, x, 0, z),
++    slab = 0.016,
++    ply = 0.0265,
++    top = height - ply,
++    tall = top - slab,
++    fluff = 0.44,
++    fibreboard = grain("#9a6f49", 1),
++    seam = "#6b442a";
++  post.scale.set(1 / sx, 1, 1 / sz);
++  b(post, 0, slab / 2, 0, base, slab, base, fibreboard, 0.002);
++  // The collar and cap are each two layers with a dark line between them.
++  for (const [y, w] of [
++    [slab, collar],
++    [top, cap],
++  ]) {
++    b(post, 0, y + ply / 2, 0, w - 0.001, ply - 0.002, w - 0.001, seam);
++    for (const v of [0.24, 0.76])
++      b(post, 0, y + ply * v, 0, w, ply * 0.48, w, fibreboard);
++  }
++  tile(
++    post,
++    0,
++    slab + ply + 0.0006,
++    0,
++    column + 0.004,
++    column + 0.004,
++    seam,
++    -R,
++  );
++  // Screw holes and a scar where something was once fixed to the cap.
++  const holes = texture(
++    (g, w, h) => {
++      g.fillStyle = "#a8835f";
++      g.fillRect(0, 0, w, h);
++      for (let i = 0; i < 9000; i++) {
++        g.fillStyle = i % 2 ? "#ffe2b41c" : "#4a240c1c";
++        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
++      }
++      g.fillStyle = "#3a1f10";
++      for (const [u, v, r] of [
++        [0.54, 0.31, 3.5],
++        [0.53, 0.76, 4],
++        [0.39, 0.54, 4],
++      ]) {
++        g.beginPath();
++        g.arc(u * w, v * h, r, 0, 2 * pi);
++        g.fill();
++      }
++      g.strokeStyle = "#5d341d";
++      g.lineWidth = 3;
++      g.beginPath();
++      g.arc(0.48 * w, 0.52 * h, 12, 2.4, 6.6);
++      g.stroke();
++    },
++    256,
++    256,
++  );
++  tile(
++    post,
++    0,
++    height + 0.0006,
++    0,
++    cap - 0.001,
++    cap - 0.001,
++    new T.MeshStandardMaterial({ map: holes, roughness: 0.8 }),
++    -R,
++  );
++  // The carpet unrolled, two pixels to the millimetre. The sides run -Z, -X, +Z, +X.
++  const straw = ["#eadcc4", "#d3bd9c", "#bda282", "#a0845f", "#dfcdb0"];
++  const sisal = texture(
++    (g, w, h) => {
++      const side = w / 4,
++        ribs = 88,
++        pitch = w / ribs,
++        worn = (top - fluff) * 2000;
++      g.fillStyle = "#d3bd9e";
++      g.fillRect(0, 0, w, h);
++      for (let i = 0; i < ribs; i++) {
++        g.fillStyle = "#7d644a78";
++        g.fillRect(i * pitch, 0, 3, h);
++        g.fillStyle = "#a88c6c78";
++        g.fillRect(i * pitch + 3, 0, 2, h);
++        g.fillStyle = "#f0e4ce78";
++        g.fillRect(i * pitch + 6, 0, 4, h);
++        for (let y = (i % 2) * 3; y < h; y += 6) {
++          g.fillStyle = Math.random() < 0.5 ? "#6f553830" : "#8f714c50";
++          g.fillRect(i * pitch + 3, y + Math.random() * 2, pitch - 3, 2);
++        }
++      }
++      // Uneven colour from handling.
++      for (let i = 0; i < 260; i++) {
++        g.fillStyle = i % 2 ? "#fff0d00c" : "#6b482a14";
++        g.beginPath();
++        g.ellipse(
++          Math.random() * w,
++          Math.random() * h,
++          20 + Math.random() * 60,
++          40 + Math.random() * 130,
++          0,
++          0,
++          2 * pi,
++        );
++        g.fill();
++      }
++      // The carpet joins down the middle of two sides and is pulled pale at the corners.
++      for (const x of [1.54, 3.5]) {
++        g.fillStyle = "#5a4330b0";
++        g.fillRect(x * side - 2, 0, 3, h);
++        g.fillStyle = "#f3e6cda0";
++        g.fillRect(x * side + 2, 0, 6, h);
++      }
++      for (let i = 0; i < 5; i++) {
++        g.fillStyle = "#f7ecd690";
++        g.fillRect(i * side - 3, 0, 6, h);
++      }
++      const hair = (x, y, length, lean, color, width) => {
++        g.strokeStyle = color;
++        g.lineWidth = width;
++        g.beginPath();
++        g.moveTo(x, y);
++        g.quadraticCurveTo(
++          x + lean * 0.2,
++          y + length * 0.6,
++          x + lean,
++          y + length,
++        );
++        g.stroke();
++      };
++      // Matted fluff hides the ribs in uneven patches, heaviest toward the wall.
++      const bell = () =>
++          (Math.random() + Math.random() + Math.random()) / 1.5 - 1,
++        clawed = (x) =>
++          worn +
++          45 * Math.sin(x / 47) +
++          35 * Math.sin(x / 19 + 2) +
++          330 * bell();
++      for (let i = 0; i < 9000; i++) {
++        const s = i % 9 < 4 ? 1 + Math.random() * 2 : Math.random() * 4,
++          x = s * side,
++          y = clawed(x);
++        g.fillStyle = ["#b0906c", "#c9b190", "#9a7a57"][i % 3] + "20";
++        g.beginPath();
++        g.ellipse(
++          x,
++          y,
++          5 + Math.random() * 12,
++          6 + Math.random() * 22,
++          Math.random() - 0.5,
++          0,
++          2 * pi,
++        );
++        g.fill();
++      }
++      for (let i = 0; i < 9000; i++) {
++        const s = i % 9 < 4 ? 1 + Math.random() * 2 : Math.random() * 4,
++          x = s * side,
++          y = clawed(x),
++          swirl = Math.sin(x / 31 + y / 53);
++        hair(
++          x,
++          y,
++          6 + Math.random() * 26,
++          swirl * 16 + (Math.random() - 0.5) * 22,
++          straw[i % 5] + "58",
++          1 + Math.random(),
++        );
++      }
++      // Claw marks lower down, darkest by the corner that faces the room.
++      for (let i = 0; i < 90; i++)
++        hair(
++          side * (i % 3 ? 1 + bell() * 0.3 : Math.random() * 4),
++          h - 460 + bell() * 260,
++          14 + Math.random() * 60,
++          (Math.random() - 0.5) * 12,
++          "#5a3d2578",
++          1 + Math.random() * 3,
++        );
++    },
++    1152,
++    Math.round(tall * 2000),
++  );
++  // Swelling in metres, by height and by distance around in sides.
++  const swell = (u, y) =>
++    0.0075 *
++    Math.exp(-(((y - fluff + 0.02 * Math.sin(u * 2.3)) / 0.085) ** 2)) *
++    (0.75 + 0.45 * Math.cos(((u - 2.5) * pi) / 2) + 0.2 * Math.sin(y * 70 + u));
++  const steps = 8,
++    rows = 40,
++    across = 4 * steps + 1,
++    round = 0.002,
++    position = [],
++    uv = [],
++    index = [];
++  for (let j = 0; j <= rows; j++)
++    for (let i = 0; i < across; i++) {
++      const u = i / steps,
++        s = Math.floor(u) % 4,
++        t = (u % 1) - 0.5,
++        y = slab + (tall * j) / rows,
++        half = column / 2 - (t === -0.5 ? round : 0) + swell(u % 4, y),
++        c = [0, -1, 0, 1][s],
++        d = [-1, 0, 1, 0][s];
++      // Outward is [c, d] and the way around is [d, -c].
++      const along = t === -0.5 ? -half : 2 * t * half;
++      position.push(c * half + d * along, y, d * half - c * along);
++      uv.push(u / 4, j / rows);
++      if (j < rows && i < across - 1) {
++        const k = j * across + i;
++        index.push(k, k + 1, k + across + 1, k, k + across + 1, k + across);
++      }
++    }
++  const carpet = new T.BufferGeometry();
++  carpet.setAttribute("position", new T.Float32BufferAttribute(position, 3));
++  carpet.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
++  carpet.setIndex(index);
++  carpet.computeVertexNormals();
++  obj(
++    post,
++    carpet,
++    new T.MeshStandardMaterial({ map: sisal, roughness: 1 }),
++    0,
++    0,
++    0,
++  );
++  // Loose fibres stand out from the clawed corners.
++  const loose = new T.MeshStandardMaterial({
++    color: "#dccdb4",
++    roughness: 1,
++    transparent: true,
++    depthWrite: false,
++    side: T.DoubleSide,
++    map: texture(
++      (g, w, h) => {
++        g.fillStyle = "#ffffff03";
++        g.fillRect(0, 0, w, h);
++        for (let i = 0; i < 190; i++) {
++          const y = h * (0.06 + 0.8 * Math.random()),
++            reach =
++              w * Math.sin((pi * y) / h) * (0.2 + 0.75 * Math.random() ** 2);
++          g.strokeStyle = straw[i % 5];
++          g.lineWidth = 1 + Math.random() * 1.5;
++          g.beginPath();
++          g.moveTo(0, y);
++          g.bezierCurveTo(
++            reach,
++            y - 24 + Math.random() * 40,
++            reach * 1.1,
++            y - 10 + Math.random() * 50,
++            reach * Math.random() * 0.8,
++            y + 10 + Math.random() * 50,
++          );
++          g.stroke();
++        }
++      },
++      128,
++      512,
++    ),
++  });
++  for (const [u, v, w, h] of [
++    [-1, 1, 0.022, 0.15],
++    [1, 1, 0.025, 0.15],
++    [1, -1, 0.015, 0.12],
++  ]) {
++    const a = group(
++      post,
++      (u * column) / 2,
++      fluff,
++      (v * column) / 2,
++      Math.atan2(-v, u),
++    );
++    tile(a, w / 2, 0, 0, w, h, loose);
++  }
++  block(x, z, base / sx, base / sz);
++}
++// Floor register and a black cat at the hall.
+ b(scene, 1.172, 0.009, 2.03, 0.59, 0.014, 0.288, black);
+ for (let i = 0; i < 26; i++)
+   b(scene, 0.902 + i * 0.021, 0.018, 2.03, 0.006, 0.006, 0.261, "#534e47");
+diff --git a/tests/lighting.test.js b/tests/lighting.test.js
+index 7a0dc51..2c74e50 100644
+--- a/tests/lighting.test.js
++++ b/tests/lighting.test.js
+@@ -15,7 +15,11 @@ test("shadow strength is bounded across the floor", () => {
+     }
+ });
+ test("new entry furniture casts shadows without closing the central path", () => {
+-  assert.ok(distance(1.85, 0.45, 1.537) < 0);
++  const { x, z, height, base } = scratchingPost;
++  assert.ok(distance(x, height / 2, z) < 0);
++  // Beside the column but over the base.
++  assert.ok(distance(x + (0.4 * base) / sx, height / 2, z) > 0.05);
++  assert.ok(distance(x + (0.4 * base) / sx, 0.008, z) < 0);
+   assert.ok(distance(-0.767, 0.2, 1.59) < 0);
+   assert.ok(distance(0.64, 1.15, 1.19) > 0.4);
+ });
+@@ -30,6 +34,7 @@ import {
+   inch,
+   ottoman,
+   coffeeTable,
++  scratchingPost,
+ } from "../src/dimensions.js";
+ test("interior dimensions and active TV rectangle match supplied sizes", () => {
+   for (const [a, b] of [
+diff --git a/tests/support.test.js b/tests/support.test.js
+index 721d932..ad98105 100644
+--- a/tests/support.test.js
++++ b/tests/support.test.js
+@@ -1,6 +1,7 @@
+ import test from "node:test";
+ import assert from "node:assert/strict";
+ import { load } from "./scene.js";
++import { scratchingPost, sx, sz } from "../src/dimensions.js";
+ const { scene, T, MeshBVH } = await load();
+ // Gaps up to 5 mm pass. They are too small to see and finer than the baked shadows.
+ const LIMIT = 0.005,
+@@ -91,3 +92,24 @@ test("a lifted object is reported", () => {
+   assert.equal(hovering(solids()).length, 1);
+   scene.remove(...added);
+ });
++test("the scratching post is square and stands clear of the cat", () => {
++  const { x, z, height, base } = scratchingPost,
++    near = solids().filter(
++      ({ box }) =>
++        Math.abs(box.min.x + box.max.x - 2 * x * sx) < 0.03 &&
++        Math.abs(box.min.z + box.max.z - 2 * z * sz) < 0.03 &&
++        box.max.x - box.min.x < 0.5,
++    ),
++    size = new T.Vector3(),
++    whole = near.reduce((all, { box }) => all.union(box), new T.Box3());
++  whole.getSize(size);
++  assert.ok(Math.abs(size.x - base) < 1e-3 && Math.abs(size.z - base) < 1e-3);
++  assert.ok(Math.abs(whole.min.y) < 1e-3);
++  assert.ok(Math.abs(whole.max.y - height) < 2e-3);
++  const fur = solids().filter(
++    ({ box }) => box.min.x > 1.65 && box.min.z > 1 && box.max.z < 1.3,
++  );
++  assert.ok(fur.length > 4);
++  for (const part of fur)
++    for (const piece of near) assert.ok(!touching(part, piece), place(part));
++});

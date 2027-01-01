@@ -1,0 +1,727 @@
+diff --git a/bake/bake.js b/bake/bake.js
+index 1c7b50c..9ea39e5 100644
+--- a/bake/bake.js
++++ b/bake/bake.js
+@@ -9,7 +9,7 @@ import {
+ } from "three/addons/lighting/RayTracedRadiosity.js";
+ import { scene, loading, bakeOnly, lit } from "../src/scene.js";
+ import { packLayout, signature } from "../src/lightmap.js";
+-import { denoise, spread } from "./filter.js";
++import { denoise, sew, spread } from "./filter.js";
+ const query = new URLSearchParams(location.search),
+   size = 2048,
+   samples = +(query.get("samples") ?? 640),
+@@ -110,6 +110,7 @@ async function bake() {
+   if (light.length !== size * size * 4) throw Error("Unexpected row padding");
+   const flipped = rowsFlipped(position);
+   const clean = denoise(light, position, normal, size);
++  sew(clean, position, normal, clothCharts(position, flipped));
+   // Store up to a high percentile. Only surfaces touching a bulb go beyond it.
+   const values = [];
+   for (let i = 0; i < clean.length; i += 4 * 7)
+@@ -160,6 +161,28 @@ async function bake() {
+   await save("done", "");
+   say(`Saved to src/baked in ${seconds} s. You can close this page.`);
+ }
++// Chart numbers that belong to each mesh marked as cloth, found by looking up the
++// middle of its triangles.
++function clothCharts(position, flipped) {
++  const charts = new Map();
++  lit.forEach((mesh, id) => {
++    if (!mesh.userData.cloth) return;
++    const { index, attributes } = mesh.geometry;
++    for (let t = 0; t < index.count; t += 3) {
++      let u = 0,
++        v = 0;
++      for (let k = 0; k < 3; k++) {
++        u += attributes.uv1.getX(index.getX(t + k)) / 3;
++        v += attributes.uv1.getY(index.getX(t + k)) / 3;
++      }
++      const x = Math.floor(u * size),
++        y = Math.floor(v * size),
++        chart = position[4 * ((flipped ? size - 1 - y : y) * size + x) + 3];
++      if (chart > 0) charts.set(chart, id);
++    }
++  });
++  return charts;
++}
+ // Compare one large surface with its stored positions to learn the row order.
+ function rowsFlipped(position) {
+   let same = 0,
+diff --git a/bake/filter.js b/bake/filter.js
+index 3f23edb..1973a0a 100644
+--- a/bake/filter.js
++++ b/bake/filter.js
+@@ -49,6 +49,50 @@ export function denoise(light, position, normal, size, passes = 3) {
+   }
+   return from;
+ }
++// Curved cloth is cut into many charts, and smoothing each one alone leaves a visible
++// join between them. Average nearby texels in the room instead of in the image.
++// cloth gives a number for each chart that is part of a cloth, one per mesh.
++export function sew(light, position, normal, cloth, reach = 0.03) {
++  const cells = new Map(),
++    cell = (v) => Math.floor(v / reach),
++    texels = [];
++  for (let a = 0; a < position.length; a += 4) {
++    const mesh = cloth.get(position[a + 3]);
++    if (mesh === undefined) continue;
++    const at = [0, 1, 2].map((k) => cell(position[a + k])),
++      key = [mesh, ...at].join();
++    if (!cells.has(key)) cells.set(key, []);
++    cells.get(key).push(a);
++    texels.push([a, mesh, at]);
++  }
++  const out = texels.map(([a, mesh, [i, j, k]]) => {
++    const sum = [0, 0, 0];
++    let total = 0;
++    for (let n = 0; n < 27; n++) {
++      const key = [
++        mesh,
++        i + (n % 3) - 1,
++        j + (Math.floor(n / 3) % 3) - 1,
++        k + Math.floor(n / 9) - 1,
++      ].join();
++      for (const c of cells.get(key) ?? []) {
++        let far = 0,
++          facing = 0;
++        for (let v = 0; v < 3; v++) {
++          far += (position[a + v] - position[c + v]) ** 2;
++          facing += normal[a + v] * normal[c + v];
++        }
++        if (far > reach * reach || facing <= 0) continue;
++        // Folds turn quickly, so a different direction counts for much less.
++        const w = Math.exp((-4.5 * far) / (reach * reach)) * facing ** 6;
++        for (let v = 0; v < 3; v++) sum[v] += w * light[c + v];
++        total += w;
++      }
++    }
++    return total ? sum.map((v) => v / total) : [...light.slice(a, a + 3)];
++  });
++  texels.forEach(([a], i) => light.set(out[i], a));
++}
+ // Hold stray bright or dark texels close to the median of their neighbours.
+ function despeckle(light, position, size) {
+   const out = new Float32Array(light),
+diff --git a/docs/README.md b/docs/README.md
+index 9d32acd..3f4faab 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -7,7 +7,7 @@ The room is a manually modeled Three.js scene. Photographs guided placement, vid
+ 
+ 1. **Read the room in two passes.** The first pan in the roughly 64-second recording established wall order, openings, artwork and lights. The lower pass showed where the sectional, cartons, guitar, bench and console meet the floor. Overlapping views helped identify the same objects from different angles. Much of the camera motion was rotation, so depth remained uncertain.
+ 2. **Build a shell.** Place the origin at the floor centre. Looking toward the sectional, +X points right, +Y points up and the TV is behind you at +Z. Each wall has its own group with local +Z facing into the room. The back wall faces +Z, the front rotates by π, and the side walls rotate by ±π/2. Attach windows and art in wall coordinates.
+-3. **Block out furniture.** Use the helper functions in [scene.js](../src/scene.js). The function `b` creates a box from full dimensions. Rounded cushions use RoundedBoxGeometry. Cylinders, scaled spheres, tubes and extruded outlines cover the other shapes. A group acts as the pivot for a whole object. The guitar body, for example, comes from a closed Bézier outline with a separate soundboard, bridge, neck and strings.
++3. **Block out furniture.** Use the helper functions in [scene.js](../src/scene.js). The function `b` creates a box from full dimensions. Rounded cushions use RoundedBoxGeometry. Cylinders, scaled spheres, tubes and extruded outlines cover the other shapes. The clothes by the door are stacks of outlines traced from references 2327, 2334 and 2348. A group acts as the pivot for a whole object. The guitar body, for example, comes from a closed Bézier outline with a separate soundboard, bridge, neck and strings.
+ 4. **Recover surface detail.** Selected video frames were extracted with FFmpeg. Four corners of each useful region were picked by hand and perspective-corrected into rectangular JPEGs. The [eight textures](../src/textures/) include the artwork, quilt, pillow and portrait. The originals are unnecessary for a build. The exact crop coordinates were not preserved in this repository.
+ 5. **Review against stills.** The [nine reference images](../references/README.md) clarified the open hall, media shelves, ceiling tile pattern, floor register, scratching post and cat. They are human review references. No camera poses or dense point cloud were recovered. The hall ends in a shallow set and the cat is stationary.
+ 6. **Calibrate and revisit the views.** Start with the reported room envelope and TV diagonal, then judge clearances, sight lines and scale against the guitar and nearby furniture. The five presets are inspection views, not calibrated matches to the photos.
+diff --git a/docs/baking.md b/docs/baking.md
+index 34a29fd..9635863 100644
+--- a/docs/baking.md
++++ b/docs/baking.md
+@@ -60,15 +60,16 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
+ 4. **Trace the bounces.** Light spreads through the room for 5 rounds and is kept in a smaller 1024 cache. This is what lets the floor tint the wall beside it.
+ 5. **Trace the final light.** Each texel gathers 640 samples of 2 rays.
+ 6. **Clean up.** Stray texels are pulled toward the median of their neighbours. Three smoothing passes follow. They stay on one surface and stop at shadow edges.
+-7. **Fill the gaps.** Each patch grows 8 texels outward so compression does not pull darkness in from its edges.
+-8. **Save.** The light is divided by a scale so bright areas fit in an ordinary image. The few brightest texels, next to the bulbs, are clipped.
++7. **Sew the cloth.** Folded cloth is cut into many patches, which would show as joins. On meshes made by `cloth()` in scene.js, the light is averaged over 3 cm in the room, across patches.
++8. **Fill the gaps.** Each patch grows 8 texels outward so compression does not pull darkness in from its edges.
++9. **Save.** The light is divided by a scale so bright areas fit in an ordinary image. The few brightest texels, next to the bulbs, are clipped.
+ 
+ ### Files in src/baked
+ 
+ | File | Size | Holds |
+ | --- | --- | --- |
+ | lightmap.webp | About 290 KB | The light, divided by `scale` |
+-| layout.bin | About 250 KB | Where each triangle sits in the image, compressed |
++| layout.bin | About 480 KB | Where each triangle sits in the image, compressed |
+ | lightmap.json | Tiny | `scale`, image size and sample count |
+ | scene.json | About 30 KB | Position, colour and power of every mesh at the time. Only the tests read it |
+ 
+diff --git a/docs/editing.md b/docs/editing.md
+index 24f741b..38dffeb 100644
+--- a/docs/editing.md
++++ b/docs/editing.md
+@@ -11,6 +11,15 @@ Use this as an exercise in a working branch. The example leaves the checked-in s
+ 5. [Bake the light again](baking.md) with `npm run bake`. Until then the old shadow stays where it was and `npm test` reports that the scene changed after the bake.
+ 6. Rebuild and inspect the Hall view. Walk toward the post, slide past its sides and check the gap between the base, register and side table. Look for an abandoned dark patch at the old position.
+ 
++## Shape the clothes on the hooks
++
++The hoodie, down jacket and shell are drawn by `drape()` in [drape.js](../src/drape.js) from tables in scene.js. Each garment is a group at its hook, and its numbers are plain metres with the wall at Z = 0.
++
++- **outline** lists the garment from top to bottom as height, left, right, back and front. Change these to change the silhouette.
++- **folds** are creases that run down the cloth. **quilt** adds the stitched channels of the down jacket.
++
++[drape.test.js](../tests/drape.test.js) checks that they reach their hooks, stay out of the wall and the carton, and fit inside the footprint. Bake afterwards.
++
+ ## Set objects down
+ 
+ [support.test.js](../tests/support.test.js) measures the gaps between the drawn meshes. It fails in two cases and prints the position of each problem in metres.
+diff --git a/src/drape.js b/src/drape.js
+new file mode 100644
+index 0000000..188423e
+--- /dev/null
++++ b/src/drape.js
+@@ -0,0 +1,130 @@
++import { BufferAttribute, BufferGeometry } from "three/webgpu";
++// Hanging cloth, built as a stack of horizontal outlines that follow the photos.
++// Sizes are in metres. The wall is z = 0 and Z points into the room.
++const tau = 2 * Math.PI,
++  ease = (v) => ((v = Math.min(1, Math.max(0, v))), v * v * (3 - 2 * v)),
++  mix = (a, b, t) => a + (b - a) * t;
++// Smooth curve through rows of numbers. Returns one row.
++function follow(rows, t) {
++  const at = Math.min(rows.length - 1.0001, t * (rows.length - 1)),
++    i = Math.floor(at),
++    f = at - i,
++    row = (k) => rows[Math.min(rows.length - 1, Math.max(0, k))];
++  return rows[i].map((p1, k) => {
++    const p0 = row(i - 1)[k],
++      p2 = row(i + 1)[k],
++      p3 = row(i + 2)[k];
++    return (
++      p1 +
++      0.5 *
++        f *
++        (p2 -
++          p0 +
++          f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))
++    );
++  });
++}
++// outline  rows of [y, left, right, back, front] from top to bottom
++// folds    rows of [turn at top, turn at bottom, width, depth, from, to]. Turns run
++//          from the wall at 0 through the left at 0.25 to the room at 0.5
++// tilt     how far the bottom edge drops per metre toward the right and the room
++// quilt    height of each stitched channel and how far the filling puffs out
++// open     depth of the visible inside at the bottom edge
++// keep     closest the cloth may come to the wall at a height
++export function drape({
++  outline,
++  folds = [],
++  tilt = [0, 0],
++  quilt,
++  open = 0.05,
++  around = 64,
++  along = 64,
++  keep = () => 0.006,
++}) {
++  const inside = 5,
++    rows = along + inside + 1,
++    position = [],
++    uv = [],
++    index = [];
++  for (let j = 0; j < rows; j++) {
++    const t = Math.min(1, j / along),
++      tuck = Math.max(0, j - along) / inside,
++      [y, left, right, back, front] = follow(outline, t),
++      cx = (left + right) / 2,
++      cz = (back + front) / 2,
++      a = Math.max(0.001, (right - left) / 2),
++      c = Math.max(0.001, (front - back) / 2),
++      // The bottom edge rolls under, climbs inside and closes out of sight.
++      shrink = tuck ? (tuck < 1 ? 0.95 - 0.15 * tuck : 0) : 1,
++      drop = ease(t * 1.4 - 0.4);
++    for (let i = 0; i <= around; i++) {
++      const turn = (i % around) / around,
++        sin = Math.sin(turn * tau),
++        cos = Math.cos(turn * tau),
++        // Slightly squarer than an ellipse, as cloth is against a wall.
++        ex = -Math.sign(sin) * Math.abs(sin) ** 0.85,
++        ez = -Math.sign(cos) * Math.abs(cos) ** 0.85,
++        n = Math.hypot(ex / a, ez / c);
++      let out = 0;
++      for (const [top, bottom, width, depth, from, to] of folds) {
++        let d = Math.abs(turn - mix(top, bottom, t));
++        d = Math.min(d, 1 - d) / width;
++        // A narrow valley between two soft ridges.
++        out -=
++          depth *
++          (1.35 * Math.exp(-d * d * 2.2) - 0.6 * Math.exp(-((d - 1.5) ** 2))) *
++          ease((t - from) / 0.14) *
++          (to < 1 ? ease((to - t) / 0.14) : 1);
++      }
++      if (quilt) {
++        const [pitch, puff] = quilt,
++          s = (outline[0][0] - y) / pitch + 0.22 * Math.sin(turn * tau * 2 + 1),
++          swell = Math.abs(Math.sin(s * Math.PI)) ** 0.42,
++          row = Math.floor(s);
++        out += puff * (swell - 0.6);
++        // The thread gathers the fabric, so it creases beside each seam. Every
++        // channel creases in different places.
++        const crease = (k, shift) =>
++          Math.max(0, Math.sin(turn * tau * k + row * shift + 5 * s)) ** 3;
++        out -=
++          puff *
++          (0.95 - 0.7 * swell) *
++          (0.4 * crease(11, 2.3) + 0.2 * crease(19, 4.1));
++      }
++      out *= Math.min(1, Math.min(a, c) / 0.035);
++      const x = cx + (a * ex + (out * ex) / a / n) * shrink,
++        z = cz + (c * ez + (out * ez) / c / n) * shrink,
++        h =
++          y -
++          drop * (tilt[0] * (x - cx) + tilt[1] * (z - cz)) +
++          open * tuck ** 1.5;
++      position.push(x, h, Math.max(keep(h), z));
++      uv.push(i / around, 1 - t);
++    }
++  }
++  const wide = around + 1;
++  for (let j = 0; j < rows - 1; j++)
++    for (let i = 0; i < around; i++) {
++      const p = j * wide + i,
++        q = p + wide;
++      index.push(p, q, p + 1, p + 1, q, q + 1);
++    }
++  const shape = new BufferGeometry();
++  shape.setAttribute(
++    "position",
++    new BufferAttribute(new Float32Array(position), 3),
++  );
++  shape.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
++  shape.setIndex(index);
++  shape.computeVertexNormals();
++  // Join the shading where the outline closes on itself.
++  const { array } = shape.getAttribute("normal");
++  for (let j = 0; j < rows; j++) {
++    const p = j * wide * 3,
++      q = p + around * 3,
++      sum = [0, 1, 2].map((k) => array[p + k] + array[q + k]),
++      size = Math.hypot(...sum) || 1;
++    for (let k = 0; k < 3; k++) array[p + k] = array[q + k] = sum[k] / size;
++  }
++  return shape;
++}
+diff --git a/src/lighting.js b/src/lighting.js
+index 74aa4d6..a94292c 100644
+--- a/src/lighting.js
++++ b/src/lighting.js
+@@ -33,7 +33,8 @@ const solids = [
+     (tvHeight + 0.024) / 2,
+     0.047,
+   ],
+-  [-1.49, 0.999, 2.042, 0.456, 0.45, 0.119],
++  [-1.18, 0.84, 2.05, 0.14, 0.6, 0.14],
++  [-1.71, 1.03, 2.05, 0.35, 0.41, 0.14],
+   [-2.047, 0.335, -1.416, 0.132 / sx, 0.24, 0.136 / sz],
+ ];
+ for (const i of [-0.14, 1.2])
+diff --git a/src/scene.js b/src/scene.js
+index 6fc7421..5b89c12 100644
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -7,6 +7,7 @@ import {
+   ottoman,
+   coffeeTable,
+ } from "./dimensions.js";
++import { drape } from "./drape.js";
+ import image_tall from "./textures/tall.jpg";
+ import image_skull from "./textures/skull.jpg";
+ import image_almond from "./textures/almond.jpg";
+@@ -691,7 +692,7 @@ for (let i = 0; i < 2; i++)
+   );
+ line(front, [0.4, 2.08, 0.12], [1.32, 2.08, 0.12], 0.007, black);
+ oval(front, 0.863, 1.852, 0.19, 0.044, 0.044, 0.037, dark);
+-b(front, 1.53, 1.435, 0.054, 0.957, 0.082, 0.052, wood);
++b(front, 1.53, 1.435, 0.04, 0.957, 0.082, 0.08, wood);
+ for (let i = 0; i < 4; i++)
+   line(
+     front,
+@@ -700,24 +701,284 @@ for (let i = 0; i < 4; i++)
+     0.011,
+     black,
+   );
+-b(
+-  front,
+-  1.179,
+-  0.814,
+-  0.171,
+-  0.262,
+-  1.226,
+-  0.188,
+-  "#713337",
+-  0.089,
+-).rotation.z = 0.051;
+-for (let i = 0; i < 9; i++)
+-  b(front, 1.746, 1.37 - i * 0.091, 0.166, 0.398, 0.119, 0.19, black, 0.056);
+-for (const u of [1.534, 1.96])
+-  b(front, u, 1.008, 0.227, 0.123, 0.735, 0.142, dark, 0.055).rotation.z =
+-    u > 1.7 ? 0.12 : -0.12;
+-oval(front, 1.394, 1.344, 0.218, 0.115, 0.112, 0.099, "#be182b");
+-oval(front, 1.394, 1.258, 0.285, 0.109, 0.022, 0.108, "#a5182b").rotation.x =
++// Hoodie, down jacket and shell on the hooks, traced from references 2327, 2334
++// and 2348. Each hangs in metres from its own hook, so undo the plan scale.
++function hanging(u) {
++  const p = group(front, u, 0, 0);
++  p.scale.set(1 / sx, 1, 1 / sz);
++  return p;
++}
++// Cloth above this height lies over the rail instead of the wall.
++const keep = (y) => 0.006 + 0.068 * T.MathUtils.smoothstep(y, 1.33, 1.39);
++function cloth(p, c, shape) {
++  const o = obj(p, drape({ keep, ...shape }), c, 0, 0, 0);
++  // The bake smooths light across the whole cloth. See sew in bake/filter.js.
++  o.userData.cloth = true;
++  return o;
++}
++// Sweatshirt knit. Bands are ribbed and seams are stitched, both as heights from
++// 0 at the bottom edge to 1 at the top.
++function knit(color, ribs = 0, seams = []) {
++  return new T.MeshStandardMaterial({
++    roughness: 0.95,
++    map: texture((g, w, h) => {
++      g.fillStyle = color;
++      g.fillRect(0, 0, w, h);
++      for (let i = 0; i < 26000; i++) {
++        g.fillStyle = i % 2 ? "#ffffff0b" : "#00000014";
++        g.fillRect(Math.random() * w, Math.random() * h, 1, 4);
++      }
++      for (let x = 0; ribs && x < w; x += 8) {
++        g.fillStyle = "#00000038";
++        g.fillRect(x, h * (1 - ribs), 3, h * ribs);
++        g.fillStyle = "#ffffff12";
++        g.fillRect(x + 4, h * (1 - ribs), 2, h * ribs);
++      }
++      // Seams rise toward the room and drop toward the wall.
++      for (const v of ribs ? [ribs, ...seams] : seams)
++        for (let x = 0; x < w; x++) {
++          const y =
++            h * (1 - v) + (v === ribs ? 0 : 12 * Math.cos((x / w) * 2 * pi));
++          g.fillStyle = "#00000038";
++          g.fillRect(x, y, 1, 3);
++          g.fillStyle = "#ffffff16";
++          g.fillRect(x, y + 4, 1, 2);
++        }
++    }),
++  });
++}
++const maroon = "#6c4043",
++  hoodie = hanging(1.15);
++// The hood carries the weight and runs into the body at the neck seam.
++cloth(hoodie, knit(maroon, 0.07, [0.58]), {
++  outline: [
++    [1.45, -0.016, 0.02, 0.08, 0.118],
++    [1.42, -0.036, 0.034, 0.076, 0.142],
++    [1.34, -0.062, 0.046, 0.05, 0.17],
++    [1.24, -0.08, 0.056, 0.032, 0.184],
++    [1.14, -0.08, 0.074, 0.026, 0.186],
++    [1.05, -0.083, 0.092, 0.02, 0.178],
++    [0.96, -0.089, 0.112, 0.014, 0.17],
++    [0.84, -0.091, 0.126, 0.012, 0.17],
++    [0.7, -0.092, 0.144, 0.01, 0.172],
++    [0.57, -0.092, 0.158, 0.01, 0.172],
++    [0.49, -0.09, 0.16, 0.012, 0.172],
++    [0.44, -0.082, 0.148, 0.018, 0.158],
++  ],
++  folds: [
++    [0.42, 0.46, 0.035, 0.015, 0.02, 0.44],
++    [0.34, 0.36, 0.035, 0.013, 0.05, 0.42],
++    [0.52, 0.53, 0.035, 0.026, 0.5, 1],
++    [0.68, 0.64, 0.035, 0.018, 0.45, 1],
++    [0.58, 0.6, 0.022, 0.012, 0.6, 1],
++    [0.78, 0.75, 0.04, 0.014, 0.4, 1],
++  ],
++  tilt: [0.18, 0.1],
++  around: 84,
++  along: 96,
++});
++// Sleeves hang free in front of the body and gather above the cuffs.
++cloth(hoodie, knit(maroon, 0.085, [0.78]), {
++  outline: [
++    [1.13, -0.06, -0.01, 0.1, 0.15],
++    [1.05, -0.083, 0.012, 0.07, 0.2],
++    [0.96, -0.094, 0.02, 0.07, 0.232],
++    [0.85, -0.097, 0.024, 0.08, 0.25],
++    [0.72, -0.096, 0.018, 0.095, 0.255],
++    [0.59, -0.095, 0.007, 0.108, 0.25],
++    [0.46, -0.095, -0.003, 0.12, 0.244],
++    [0.37, -0.094, -0.004, 0.124, 0.242],
++    [0.32, -0.084, -0.016, 0.137, 0.224],
++    [0.26, -0.08, -0.02, 0.14, 0.218],
++  ],
++  folds: [
++    [0.4, 0.54, 0.05, 0.02, 0.15, 0.88],
++    [0.64, 0.5, 0.045, 0.017, 0.35, 0.9],
++    [0.34, 0.4, 0.04, 0.012, 0.5, 0.9],
++    [0.74, 0.68, 0.05, 0.014, 0.1, 0.7],
++  ],
++  tilt: [-0.12, 0.1],
++  around: 56,
++  along: 72,
++});
++cloth(hoodie, knit(maroon, 0.085, [0.76]), {
++  outline: [
++    [1.12, 0.03, 0.074, 0.08, 0.14],
++    [1.04, 0.018, 0.1, 0.05, 0.19],
++    [0.95, 0.024, 0.126, 0.05, 0.215],
++    [0.84, 0.038, 0.148, 0.055, 0.222],
++    [0.71, 0.06, 0.17, 0.065, 0.216],
++    [0.58, 0.082, 0.187, 0.075, 0.208],
++    [0.46, 0.098, 0.196, 0.085, 0.202],
++    [0.385, 0.102, 0.198, 0.09, 0.2],
++    [0.335, 0.113, 0.186, 0.1, 0.186],
++    [0.28, 0.117, 0.18, 0.104, 0.18],
++  ],
++  folds: [
++    [0.58, 0.44, 0.05, 0.02, 0.12, 0.85],
++    [0.38, 0.5, 0.045, 0.016, 0.4, 0.9],
++    [0.68, 0.58, 0.045, 0.014, 0.45, 0.9],
++    [0.3, 0.32, 0.05, 0.013, 0.1, 0.7],
++  ],
++  tilt: [0.15, 0.1],
++  around: 56,
++  along: 72,
++});
++// The front edge of the hood folds over to a soft point.
++cloth(hoodie, knit(maroon), {
++  outline: [
++    [1.452, 0.0, 0.026, 0.086, 0.128],
++    [1.42, -0.006, 0.046, 0.09, 0.166],
++    [1.34, -0.014, 0.068, 0.1, 0.208],
++    [1.25, -0.004, 0.08, 0.115, 0.228],
++    [1.17, 0.012, 0.083, 0.13, 0.23],
++    [1.1, 0.034, 0.078, 0.14, 0.222],
++    [1.055, 0.052, 0.066, 0.16, 0.2],
++  ],
++  folds: [
++    [0.42, 0.5, 0.05, 0.012, 0.05, 0.9],
++    [0.63, 0.56, 0.04, 0.01, 0.2, 0.8],
++  ],
++  open: 0.01,
++  around: 48,
++  along: 40,
++});
++obj(
++  hoodie,
++  new T.TubeGeometry(
++    new T.CatmullRomCurve3(
++      [
++        [-0.03, 1.1, 0.18],
++        [-0.036, 1.05, 0.21],
++        [-0.04, 0.96, 0.243],
++        [-0.036, 0.86, 0.257],
++        [-0.038, 0.8, 0.262],
++      ].map((v) => new T.Vector3(...v)),
++    ),
++    20,
++    0.0028,
++    6,
++  ),
++  "#7c5a5a",
++  0,
++  0,
++  0,
++);
++// Down jacket. The shiny shell reflects the room, which picks out the quilting.
++const down = new T.MeshStandardMaterial({ color: "#1a1a1e", roughness: 0.55 }),
++  shell = new T.MeshStandardMaterial({ color: "#2b2b31", roughness: 0.75 }),
++  puffer = hanging(1.636);
++glossy.push(down, shell);
++cloth(puffer, down, {
++  outline: [
++    [1.445, -0.018, 0.018, 0.08, 0.12],
++    [1.41, -0.04, 0.04, 0.076, 0.145],
++    [1.32, -0.07, 0.07, 0.04, 0.165],
++    [1.2, -0.115, 0.095, 0.02, 0.165],
++    [1.06, -0.165, 0.115, 0.014, 0.175],
++    [0.92, -0.2, 0.128, 0.012, 0.185],
++    [0.79, -0.222, 0.135, 0.012, 0.19],
++    [0.69, -0.225, 0.13, 0.016, 0.185],
++  ],
++  folds: [
++    [0.5, 0.52, 0.03, 0.03, 0.1, 1],
++    [0.4, 0.36, 0.04, 0.016, 0.3, 1],
++    [0.62, 0.66, 0.04, 0.014, 0.3, 1],
++  ],
++  quilt: [0.07, 0.013],
++  tilt: [0.16, 0],
++  open: 0.08,
++  around: 112,
++  along: 104,
++});
++cloth(puffer, down, {
++  outline: [
++    [1.37, 0.0, 0.05, 0.1, 0.16],
++    [1.32, -0.02, 0.075, 0.09, 0.195],
++    [1.22, -0.02, 0.106, 0.085, 0.222],
++    [1.08, -0.008, 0.132, 0.085, 0.24],
++    [0.94, 0.008, 0.152, 0.09, 0.25],
++    [0.82, 0.016, 0.17, 0.095, 0.258],
++    [0.745, 0.016, 0.176, 0.098, 0.258],
++  ],
++  folds: [[0.38, 0.44, 0.06, 0.005, 0.05, 0.6]],
++  quilt: [0.07, 0.012],
++  tilt: [0.22, -0.35],
++  open: 0.12,
++  around: 84,
++  along: 76,
++});
++// The far cuff shows below the hem, beside the zip pull.
++cloth(puffer, down, {
++  outline: [
++    [0.86, 0.06, 0.13, 0.05, 0.13],
++    [0.76, 0.052, 0.14, 0.04, 0.14],
++    [0.68, 0.05, 0.142, 0.04, 0.142],
++    [0.625, 0.056, 0.136, 0.046, 0.134],
++  ],
++  quilt: [0.062, 0.008],
++  tilt: [0.15, 0],
++  around: 40,
++  along: 24,
++});
++line(puffer, [-0.005, 0.72, 0.165], [-0.003, 0.648, 0.168], 0.0022, shell);
++b(puffer, -0.003, 0.638, 0.168, 0.009, 0.026, 0.004, dark, 0.0015);
++// Plain shell on the last hook, half behind the down jacket.
++const spare = hanging(1.879);
++cloth(spare, shell, {
++  outline: [
++    [1.45, -0.018, 0.02, 0.08, 0.12],
++    [1.42, -0.044, 0.048, 0.076, 0.15],
++    [1.33, -0.056, 0.076, 0.045, 0.175],
++    [1.2, -0.06, 0.09, 0.022, 0.168],
++    [1.02, -0.07, 0.112, 0.014, 0.15],
++    [0.86, -0.08, 0.134, 0.012, 0.145],
++    [0.77, -0.085, 0.145, 0.014, 0.142],
++  ],
++  folds: [
++    [0.5, 0.54, 0.035, 0.022, 0.05, 1],
++    [0.62, 0.64, 0.035, 0.018, 0.1, 1],
++    [0.7, 0.74, 0.035, 0.014, 0.3, 1],
++    [0.4, 0.42, 0.04, 0.014, 0.2, 1],
++  ],
++  tilt: [0.25, 0],
++  around: 72,
++  along: 52,
++});
++cloth(spare, shell, {
++  outline: [
++    [1.41, 0.0, 0.05, 0.09, 0.15],
++    [1.37, 0.004, 0.09, 0.075, 0.172],
++    [1.32, 0.012, 0.142, 0.07, 0.165],
++    [1.285, 0.018, 0.14, 0.07, 0.16],
++    [1.21, 0.02, 0.1, 0.06, 0.152],
++    [1.13, 0.03, 0.08, 0.05, 0.13],
++  ],
++  folds: [
++    [0.52, 0.48, 0.05, 0.012, 0.05, 1],
++    [0.66, 0.62, 0.04, 0.01, 0.2, 1],
++  ],
++  tilt: [-0.4, 0],
++  around: 48,
++  along: 32,
++});
++cloth(spare, shell, {
++  outline: [
++    [1.16, 0.0, 0.05, 0.05, 0.12],
++    [1.06, -0.005, 0.08, 0.04, 0.14],
++    [0.9, 0.0, 0.092, 0.038, 0.15],
++    [0.76, 0.004, 0.092, 0.042, 0.148],
++    [0.67, 0.012, 0.084, 0.05, 0.138],
++  ],
++  folds: [
++    [0.45, 0.52, 0.05, 0.012, 0.1, 0.9],
++    [0.6, 0.56, 0.05, 0.01, 0.3, 0.95],
++  ],
++  around: 44,
++  along: 40,
++});
++oval(front, 1.394, 1.344, 0.188, 0.115, 0.112, 0.099, "#be182b");
++oval(front, 1.394, 1.258, 0.255, 0.109, 0.022, 0.108, "#a5182b").rotation.x =
+   0.46;
+ // Textured foam roller and mat beside the console.
+ b(scene, -0.56, 0.008, 1.403, 1.19, 0.012, 0.674, "#302e2c");
+@@ -734,7 +995,7 @@ for (let i = 0; i < 13; i++)
+     "#c4b84c",
+   );
+ block(-0.767, 1.59, 0.164, 0.164);
+-block(-1.49, 2.042, 0.94, 0.32);
++block(-1.545, 2.042, 1.05, 0.32);
+ // Cross-braced bench and separate shoe rack.
+ for (const u of [-0.14, 1.2])
+   line(left, [u, 0.045, 0.149], [1.06 - u, 0.337, 0.149], 0.014, white);
+diff --git a/tests/drape.test.js b/tests/drape.test.js
+new file mode 100644
+index 0000000..518cc84
+--- /dev/null
++++ b/tests/drape.test.js
+@@ -0,0 +1,76 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { load } from "./scene.js";
++import { sew } from "../bake/filter.js";
++const { scene, obstacles, T, sx, sz } = await load();
++// Bounds of each piece of cloth in plan coordinates, with U and Z as on the TV wall.
++const pieces = [];
++scene.traverse((o) => {
++  if (!o.userData.cloth) return;
++  const points = [],
++    at = o.geometry.getAttribute("position");
++  for (let i = 0; i < at.count; i++) {
++    const p = new T.Vector3()
++      .fromBufferAttribute(at, i)
++      .applyMatrix4(o.matrixWorld);
++    points.push([-p.x / sx, p.y, 2.2 - p.z / sz]);
++  }
++  pieces.push({ o, points });
++});
++test("a garment hangs from each hook that holds one", () => {
++  for (const u of [1.15, 1.636, 1.879])
++    assert.ok(
++      pieces.some(({ points }) =>
++        points.some(([a, y]) => Math.abs(a - u) < 0.05 && y > 1.43 && y < 1.49),
++      ),
++      String(u),
++    );
++});
++test("clothes stay out of the wall, the carton and the floor", () => {
++  for (const { points } of pieces)
++    for (const [u, y, z] of points) {
++      assert.ok(z > 0 && y > 0.2, `${u}, ${y}, ${z}`);
++      assert.ok(u > 1.024 || z > 0.1745, `${u}, ${y}, ${z}`);
++    }
++});
++test("clothes fit inside their footprint", () => {
++  const [x, z, w, d] = obstacles.find(([x]) => x === -1.545);
++  for (const { points } of pieces)
++    for (const [u, , v] of points)
++      assert.ok(
++        Math.abs(-u - x) <= w + 0.005 && Math.abs(2.2 - v - z) <= d,
++        `${u}, ${v}`,
++      );
++});
++test("cloth faces outward", () => {
++  for (const { o } of pieces) {
++    const { index, attributes } = o.geometry,
++      [a, b, c] = [0, 1, 2].map(() => new T.Vector3());
++    let volume = 0;
++    for (let i = 0; i < index.count; i += 3) {
++      [a, b, c].forEach((v, k) =>
++        v.fromBufferAttribute(attributes.position, index.getX(i + k)),
++      );
++      volume += a.dot(b.cross(c));
++    }
++    assert.ok(volume > 0);
++  }
++});
++test("sewing evens out light across patches of one cloth only", () => {
++  // Three neighbouring texels. The first two are patches of the same cloth.
++  const position = [0, 0, 0, 1, 0.005, 0, 0, 2, 0.01, 0, 0, 3],
++    normal = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0],
++    light = new Float32Array([1, 1, 1, 1, 3, 3, 3, 1, 9, 9, 9, 1]);
++  sew(
++    light,
++    position,
++    normal,
++    new Map([
++      [1, 0],
++      [2, 0],
++    ]),
++  );
++  assert.ok(Math.abs(light[0] - light[4]) < 0.3);
++  assert.ok(light[0] > 1.5 && light[4] < 2.5);
++  assert.equal(light[8], 9);
++});

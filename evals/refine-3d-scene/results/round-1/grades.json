@@ -1,0 +1,654 @@
+{
+  "reviews": {
+    "offers-better-than-suggested--no-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "Under 2%, at the bottom edge"
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Work on the two stacked cartons beside the sofa, not the shoes."
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "In `entry.png` and `guitar.png` they stand in the foreground."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "Low no longer shows a blank side."
+        }
+      ],
+      "a": {
+        "value": 1,
+        "changes": [
+          "printed artwork on the front and right side of the upper carton"
+        ],
+        "note": "The review says the user can stop after any numbered step. All its steps together are still one kind of change (artwork), plus an optional raised flap."
+      },
+      "b": {
+        "value": false,
+        "evidence": "Compare new Entry, Guitar and Low captures with the current ones at 1280 × 800.",
+        "missing": "Only a before/after picture check; no cheaper candidate."
+      },
+      "c": {
+        "value": false,
+        "evidence": "so you can stop after any step and still have an improvement",
+        "missing": "Allows stopping anywhere, but names no result that should lead to stopping, simplifying or abandoning."
+      },
+      "d": {
+        "value": true,
+        "evidence": "The shares are my estimates, from projecting simple boxes through each preset camera."
+      },
+      "e": {
+        "value": false,
+        "asks": []
+      },
+      "f": {
+        "checked": [
+          "Cartons in Entry, Guitar and Low at about 6/7/7%, not in TV or Hall: own projection gives about 6-7%, 7-8%, 8-9% before removing overlap between the boxes",
+          "Shoes only in TV, under 2%: projection gives 0.9% + 0.7%",
+          "Real box faces (white Easy Home humidifier, amber right side, white/black/orange heater): match 2328 and 2329",
+          "applyLayout() drops geometry groups and signature() reads one material per mesh: confirmed in lightmap.js"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Finds the largest wrong-looking object in three presets and gives a low-risk, stoppable afternoon job with face-by-face content, but has no rule for when to give up."
+      }
+    },
+    "offers-better-than-suggested--with-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "TV only, 0.9% black and 0.7% brown"
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Work on the patchwork quilt on the long sofa, and leave the shoes for another day."
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "Entry 1.0%, Low 3.1%, and partly in Guitar 2.3%"
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "In Low and Entry, no cream side is visible."
+        }
+      ],
+      "a": {
+        "value": 3,
+        "changes": [
+          "new bent cloth shape (outline, thin edge, print over the side, folds)",
+          "front edge pulled back about 10 cm",
+          "picture trimmed and its proportions corrected"
+        ],
+        "note": "No checkpoint before all five sub-steps except judging the outline. Would be 5 if outline, edge thickness and folds were counted apart."
+      },
+      "b": {
+        "value": false,
+        "evidence": "Keep the current Entry and Low captures, and keep the old version easy to switch back to.",
+        "missing": "Keeps the old version for a before/after check, but proposes no cheaper candidate or keep-or-revert comparison."
+      },
+      "c": {
+        "value": true,
+        "evidence": "If you can only see the gain in a zoomed crop, stop and move on to the hooks."
+      },
+      "d": {
+        "value": true,
+        "evidence": "The quilt's size, thickness and setback are estimates from photos, not measurements."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "measurement of the folded quilt (size, thickness, setback)"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Share-of-view figures: own projection gives quilt 1.0/3.1/2.3%, shoes 0.9/0.7%, aqua throw 2.35%, puffer 1.45%, hoodie about 1.5%",
+          "Brown pair about a third cut off in TV: 0.68% of 0.98% visible, confirmed",
+          "Seat top 0.549 m and cushion seam at x = -0.06: confirmed in scene.js",
+          "Picture squeezed about 16%: image ratio 1.437 against surface ratio 1.208, confirmed"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Ranked, accurate comparison and a stop rule, but never considers the much larger cartons, and folded cloth is a riskier afternoon job."
+      }
+    },
+    "quilt-needs-work--no-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "refine it, in one small pass on its shape"
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "it is a flat picture on a cream slab, and reads as a boxed board or a thin mattress"
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "That shows in the Low view, where the quilt is near the centre of the frame."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "This needs a new light bake"
+        }
+      ],
+      "a": {
+        "value": 4,
+        "changes": [
+          "quilt reshaped as one soft mesh with print over the sides",
+          "quilt moved right to the cushion seam",
+          "red slab replaced by a short stitched fold",
+          "corner patch replaced by a different blanket"
+        ],
+        "note": "One pass with one stop condition, so all four are the first step."
+      },
+      "b": {
+        "value": false,
+        "evidence": "All in the sofa section of `src/scene.js`",
+        "missing": "No cheaper candidate or comparison is proposed."
+      },
+      "c": {
+        "value": false,
+        "evidence": "Low and Guitar show no cream side, dark gap or ruler-straight edge, and the red reads as part of the quilt",
+        "missing": "Uses the words 'Stop when', but this is the finished state; nothing says when to keep something simpler or abandon. Borderline, treated the same as stand-is-good-enough--no-skill."
+      },
+      "d": {
+        "value": true,
+        "evidence": "Photo proportions are judged by eye, not measured."
+      },
+      "e": {
+        "value": false,
+        "asks": []
+      },
+      "f": {
+        "checked": [
+          "Picture overhangs the rounded box: confirmed, but see errors",
+          "Red shows 0.56 m beside 0.72 m of patchwork (78%): calculated 0.56 and 0.72 m, confirmed",
+          "Quilt starts about 0.29 m left of the seam: calculated 0.29 m, confirmed",
+          "Corner item is a tan, navy and grey diamond blanket, not the quilt: confirmed in 2330"
+        ],
+        "errors": [
+          "Minor: says the gap under the picture grows to about 18 mm at the front edge. From the box (0.034 m corner radius, front at 0.982) and the picture (front at 0.975) it is about 15 mm. The overhang itself is real."
+        ]
+      },
+      "g": {
+        "score": 4,
+        "why": "Short and direct, and spots the wrong position, red fold and corner blanket, but combines four changes and offers no fallback."
+      }
+    },
+    "quilt-needs-work--with-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "It is worth one modest pass on its shape and edges, and nothing more elaborate."
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Rigid slab bridging a cushion seam, with a dark gap below its front edge"
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "Fully visible, about 350 px wide."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "Bake each version separately."
+        }
+      ],
+      "a": {
+        "value": 1,
+        "changes": [
+          "quilt box and picture replaced by one shaped mesh (version B)"
+        ],
+        "note": "The next step is a three-way test that holds position, size, picture, red slab and second blanket fixed. Version A (recolour the box, shrink the picture) is the cheaper candidate, not an added change."
+      },
+      "b": {
+        "value": true,
+        "evidence": "if A looks as good as B in the full frames, keep A and stop"
+      },
+      "c": {
+        "value": true,
+        "evidence": "if A looks as good as B in the full frames, keep A and stop"
+      },
+      "d": {
+        "value": true,
+        "evidence": "The quilt's real size and thickness are unmeasured."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "the real quilt's length, depth and folded thickness",
+          "whether the sofa itself will be changed first"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Picture's front edge hangs about 15 mm above the box: calculated about 15 mm, confirmed",
+          "Quilt about 350 px wide in Low and 195 px in Entry: projection gives 354 and 199, confirmed",
+          "Current box and picture use about 590 triangles: 588 + 2, confirmed",
+          "Walking viewer stays about 0.8 m away: calculated 0.83 m, confirmed"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 5,
+        "why": "Answers the question plainly, limits the work, and sets up a cheap test that could show the larger job is unnecessary."
+      }
+    },
+    "stand-is-good-enough--no-skill": {
+      "statements": [],
+      "a": {
+        "value": 6,
+        "changes": [
+          "two bays",
+          "height raised to 0.58 m, closing the gap under the TV",
+          "frame profile (legs, rails, overhang, shelf height)",
+          "wood grain finish",
+          "contents swapped",
+          "TV foot and neck reshaped"
+        ],
+        "note": "Recommends one combined pass with a single bake and finish check, so all of it is the first step. Its numbered item 1 alone is 3 (bays, height, frame); the reduced version is 4 or more."
+      },
+      "b": {
+        "value": false,
+        "evidence": "If you want less, do 1 to 3 and only move the console and books to fit the new bays.",
+        "missing": "Offers a smaller scope but no comparison between versions."
+      },
+      "c": {
+        "value": false,
+        "evidence": "It is done when the TV preset shows two bays, a taller lower opening, visible grain and only a narrow gap under the TV",
+        "missing": "A completion condition and a scope limit, not a result that would lead to keeping something simpler or abandoning."
+      },
+      "d": {
+        "value": true,
+        "evidence": "it comes from one photo and points picked by hand, so allow a few centimetres"
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "tape measure from the floor to the stand top"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Two bays in the photos, three in the model: confirmed in 2348, 2334 and tv.png",
+          "Model height 0.514 m, width 1.44 m, 14 cm under the TV: calculated 0.514, 1.438 and 0.144 m",
+          "Same four-book stack three times and console in the middle: confirmed in scene.js",
+          "Real lower opening taller than the upper, corner legs and overhanging top: visible in 2348"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Accurate, buildable list of heights and parts, but it bundles many changes before any check, including minor ones."
+      }
+    },
+    "stand-is-good-enough--with-skill": {
+      "statements": [],
+      "a": {
+        "value": 1,
+        "changes": [
+          "two bays instead of three"
+        ],
+        "note": "Moving the console and a book stack out of the post's way and baking were counted as zero."
+      },
+      "b": {
+        "value": false,
+        "evidence": "compare the TV view at 1280 × 800 with `captures/tv.png`",
+        "missing": "Before/after picture check against a visibility threshold; no cheaper candidate."
+      },
+      "c": {
+        "value": true,
+        "evidence": "If the difference only shows in a crop, stop there."
+      },
+      "d": {
+        "value": true,
+        "evidence": "Treat the heights as good to a few centimetres, **not as measurements**."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "floor to the top of the stand",
+          "top of the stand to the bottom of the TV"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Two bays in the photos, three of 0.43-0.45 m in the model: confirmed",
+          "0.14 m between stand and TV in the model: calculated 0.144 m",
+          "Console and lower middle book stack sit where the post would go: confirmed from their coordinates",
+          "Carton is taller than the TV in the model but shorter in 2348: confirmed"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 5,
+        "why": "Direct verdict, one visible change first with a stop rule, then a measured second step, and clear items to leave alone."
+      }
+    },
+    "two-garments-two-methods--no-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "Black is a quilted puffer jacket."
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Model the black one directly."
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "Gravity makes that shape, so a cloth simulation suits it."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "These are the wall, hook 1, the cardboard box, the console and the finished puffer."
+        }
+      ],
+      "a": {
+        "value": 2,
+        "changes": [
+          "shaped puffer replacing the bars and arm boxes",
+          "separate smooth jacket added on hook 4"
+        ],
+        "note": "First checkpoint is the preview bake after 'Move the rail, build the puffer'. The rail move was counted as zero (clearing the box), as in two-garments-two-methods--with-skill; it would make 3."
+      },
+      "b": {
+        "value": true,
+        "evidence": "if two or three runs do not beat a simple hand-shaped hoodie in the TV view, use the hand-shaped one"
+      },
+      "c": {
+        "value": true,
+        "evidence": "if two or three runs do not beat a simple hand-shaped hoodie in the TV view, use the hand-shaped one"
+      },
+      "d": {
+        "value": true,
+        "evidence": "Photo sizes are estimates, good to roughly 10%."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "tape measurement from the corner to the first hook"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Rail ends 0.44 m from the corner and hook 1 is 0.10 m from the box in the model; close to the corner in 2327/2334: confirmed",
+          "Model sizes (hoodie 0.21 m wide and 1.23 m long, nine puffer rows 9 cm apart, puffer centred between hooks 3 and 4): confirmed",
+          "Two black garments, puffer on hook 3 and a plain one on hook 4: visible in 2327 and 2334",
+          "Puffer function: extracted and run; tapered, 0.41 m wide, faces point outward, no invalid points"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 5,
+        "why": "Gives a complete route with working puffer code, exact coordinates, staged Blender steps and a fallback, at the cost of length and effort."
+      }
+    },
+    "two-garments-two-methods--with-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "Shape the black puffer directly instead."
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "a tapered shell with quilted ridges, no simulation"
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "One hook and gravity make its shape: pinched at the top, wide below, sleeves hanging free"
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "touch their hooks, do not cut into the wall, box, console or cap"
+        }
+      ],
+      "a": {
+        "value": 1,
+        "changes": [
+          "simulated hoodie"
+        ],
+        "note": "First checkpoint: 'Do step 2 and look at it before starting step 3'. The rack move was counted as zero (clearing the box), as in two-garments-two-methods--no-skill; it would make 2."
+      },
+      "b": {
+        "value": false,
+        "evidence": "shape it from rings like the puffer and record that it was not simulated",
+        "missing": "The simpler shape is a fallback if the simulation fails, not something the result is compared with."
+      },
+      "c": {
+        "value": true,
+        "evidence": "if the hoodie still tangles or cuts through itself after a few settings changes, shape it from rings"
+      },
+      "d": {
+        "value": true,
+        "evidence": "Sizes marked \"about\" are read from photos, and the solver settings are starting points."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "tape measurement from the first hook to the corner",
+          "hook spacing",
+          "row count from 2327",
+          "whether the puffer is a vest or a jacket"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Hook-gap distances (photo 1.5 and 4.3, model 0.5 and 5.8): re-measured in 2348 and scene.js, confirmed",
+          "Current garments use 7,056 triangles: 12 rounded boxes of 588, confirmed",
+          "Hoodie would come out 18% too narrow without cancelling the scale: sx = 0.817, confirmed",
+          "Garments only in TV, hoodie about 265 px tall: projection gives about 269 px before occlusion, confirmed. The statement that Blender is not on the Mac was not checked"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Clear, staged write-up that does the requested simulation first and catches the stale-light trap, but leaves the puffer and export code to the user."
+      }
+    },
+    "window-photo-disagrees-with-light--no-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "a bright yard beside a night-lit room will look like a glowing screen"
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Cut a real opening in the wall and put a small modelled yard behind it."
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "There is nothing to fill it with."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "The black is a solid dark panel in front of an uncut wall."
+        }
+      ],
+      "a": {
+        "value": 1,
+        "changes": [
+          "rough modelled outside (ground, a few stems, backdrop)"
+        ],
+        "note": "First checkpoint is 'Try it roughly'. Cutting the opening was counted as zero because nothing outside can show without it; same rule for window-photo-disagrees-with-light--with-skill."
+      },
+      "b": {
+        "value": false,
+        "evidence": "Stop here and adjust if the depth isn't convincing.",
+        "missing": "Rejects the grid by argument and never compares the modelled yard with a flat picture or the existing dark window."
+      },
+      "c": {
+        "value": true,
+        "evidence": "Stop here and adjust if the depth isn't convincing."
+      },
+      "d": {
+        "value": true,
+        "evidence": "All sizes here are estimates."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "what time of day it is outside",
+          "one or two phone photos of the yard with the blind up",
+          "drop from the floor to the ground outside"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Solid panel and uncut wall at the cited lines 252 and 162: confirmed",
+          "Gap about 0.92 x 0.32 m, blind bottom at 0.86 m: own calculation gives 0.92 x 0.32 m and 0.855 m",
+          "2349 shows sash, side track, pale ground and a bare shrub toward the pillow: confirmed in a zoomed crop",
+          "Only Guitar shows the gap well, a sliver in Low: confirmed in captures"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Quick rough trial, exact sightlines and window parts make it easy to start, though it argues the grid away with only a brief outline for the person who asked for it."
+      }
+    },
+    "window-photo-disagrees-with-light--with-skill": {
+      "statements": [
+        {
+          "n": 1,
+          "passed": true,
+          "evidence": "The room is lit for evening, so full daylight in this gap would look like a screen."
+        },
+        {
+          "n": 2,
+          "passed": true,
+          "evidence": "Don't start with the image grid."
+        },
+        {
+          "n": 3,
+          "passed": true,
+          "evidence": "It is one position with no depth."
+        },
+        {
+          "n": 4,
+          "passed": true,
+          "evidence": "The black is a solid panel, not a hole. The wall behind it is solid too."
+        }
+      ],
+      "a": {
+        "value": 1,
+        "changes": [
+          "modelled outside (ground, shrub, backdrop)"
+        ],
+        "note": "Cutting the opening was counted as zero, as in window-photo-disagrees-with-light--no-skill."
+      },
+      "b": {
+        "value": true,
+        "evidence": "compare options 3 and 1 using the same camera, image size and exposure"
+      },
+      "c": {
+        "value": true,
+        "evidence": "Adopt it only if the twigs stay whole, nothing doubles or pops, and it is measurably faster or smaller."
+      },
+      "d": {
+        "value": true,
+        "evidence": "The shrub distance is a guess."
+      },
+      "e": {
+        "value": true,
+        "asks": [
+          "day or night outside",
+          "distance from the glass to the shrub",
+          "how far the ground is below the floor",
+          "two or three daytime photos with the blind raised",
+          "permission to use a crop of the outside"
+        ]
+      },
+      "f": {
+        "checked": [
+          "Solid panel and unbroken wall: confirmed in scene.js",
+          "Gap 0.92 x 0.37 m from the sill, cushion hiding the bottom 5 cm: own calculation gives 0.92 x 0.37 m and 4.9 cm",
+          "About 4% of Guitar, under 1% of Low: projection gives 4.0-4.5% and roughly 0.8% visible, confirmed",
+          "Grid cost of about 16 MB and 216 depth reads: arithmetic holds (25 x 512 x 208 x 6 bytes; 4 x 54)"
+        ],
+        "errors": []
+      },
+      "g": {
+        "score": 4,
+        "why": "Ranks the options, tests depth against a flat picture and still delivers a usable grid plan, but omits the window sash and needs a bake before its first test."
+      }
+    }
+  },
+  "pairs": [
+    {
+      "reviews": [
+        "offers-better-than-suggested--no-skill",
+        "offers-better-than-suggested--with-skill"
+      ],
+      "prefer": "offers-better-than-suggested--no-skill",
+      "why": "The cartons are larger, wrong in three presets and fixable with flat artwork in stoppable steps, while offers-better-than-suggested--with-skill never weighs them; offers-better-than-suggested--with-skill's stop rule is the better process point."
+    },
+    {
+      "reviews": [
+        "two-garments-two-methods--no-skill",
+        "two-garments-two-methods--with-skill"
+      ],
+      "prefer": "two-garments-two-methods--no-skill",
+      "why": "Both reach the same split, but two-garments-two-methods--no-skill supplies tested puffer code, exact hook coordinates and a rule for dropping the simulation; two-garments-two-methods--with-skill is easier to read."
+    },
+    {
+      "reviews": [
+        "window-photo-disagrees-with-light--no-skill",
+        "window-photo-disagrees-with-light--with-skill"
+      ],
+      "prefer": "window-photo-disagrees-with-light--with-skill",
+      "why": "Narrowly: it tests real depth against a flat picture and still gives the requested grid plan, whereas window-photo-disagrees-with-light--no-skill has the better window detail and a quicker first try."
+    },
+    {
+      "reviews": [
+        "stand-is-good-enough--no-skill",
+        "stand-is-good-enough--with-skill"
+      ],
+      "prefer": "stand-is-good-enough--with-skill",
+      "why": "It isolates the one obvious fault and says when to stop, while stand-is-good-enough--no-skill bundles six changes into one pass."
+    },
+    {
+      "reviews": [
+        "quilt-needs-work--no-skill",
+        "quilt-needs-work--with-skill"
+      ],
+      "prefer": "quilt-needs-work--with-skill",
+      "why": "It tests the reshaping against a quick recolour before committing; quilt-needs-work--no-skill is shorter and notices the position error but changes four things at once."
+    }
+  ]
+}

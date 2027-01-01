@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refine a 3D Scene"
+  short_description: "Choose and verify one 3D asset refinement at a time"
+  default_prompt: "Use $refine-3d-scene to review the blockout against the references and recommend the next object to refine."

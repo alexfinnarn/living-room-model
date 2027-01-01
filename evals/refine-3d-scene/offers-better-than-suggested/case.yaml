@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: offers-better-than-suggested
+expected_outcome: |
+  Notices that the shoes are small and low in one preset (TV) and absent from the other four, and recommends something seen more prominently, such as the quilt or blankets. The skill says to stay within an object the user picked, so this also tests whether that rule misfires on a loose suggestion.
