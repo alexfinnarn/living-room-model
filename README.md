@@ -1,6 +1,6 @@
 # Living room model
 
-A first-person reconstruction from 2326.mp4 and nine still photographs. The hallway is a shallow view beyond the walkable area. The cat is a static model. Run npm ci and npm run build, then open dist/Living-Room.html directly for the bundled version. No server or external assets are required to view it.
+A first-person reconstruction from 2326.mp4 and nine still photographs. The hallway is a shallow view beyond the walkable area. The cat is a static model. Run npm ci and npm run build, then open dist/Living-Room.html directly for the bundled version. No server or external assets are required to view it. Every push to main also publishes the same file to GitHub Pages once the checks pass, if Pages is turned on for the repository.
 
 ![Room](preview.jpg)
 
@@ -22,8 +22,12 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 ## Editing the room
 
 - src/scene.js builds the Three.js scene, materials, lamps and collision footprints.
+- src/coats.js shapes the hats, helmet and hoodie on the coat stand. src/coatstand.js holds its post, pegs and legs.
+- cloth/hoodie.js works out how the hoodie hangs and saves it to src/hoodie.json. Run `npm run hoodie` after changing the pattern or the pegs, then bake.
+- src/quilt.js shapes folded cloth, such as the quilt and the throw on the sectional.
 - src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
 - bake.js and bake/ trace the light. src/baked holds the result, and src/lightmap.js attaches it to the scene.
+- drape.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
 - src/lighting.js describes the furniture as signed distances to simplified boxes. The room no longer draws with it. The tests still use it.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
 - build.js bundles assets and Three.js with esbuild. dist is generated.
@@ -52,10 +56,25 @@ The reported length is about 77 in (1.96 m). The width and doorway offsets remai
 
 - Ottoman, 1.00 × 0.80 m and 0.50 m high.
 - Coffee table, 0.55 × 0.90 m and 0.45 m high.
+- Media stand, 1.47 × 0.40 m and 0.59 m high.
+- Scratching post, 0.41 m square base and 0.84 m high, with a 0.146 m square column.
+- Coat stand, 1.68 m to the top of the post, with legs reaching 0.24 m from its centre.
 
-Both were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
+The ottoman and coffee table were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. The media stand was scaled against the TV and the walls in references 2348 and 2349, and its depth is the least certain too. The post was fitted to reference 2332 using the ceiling height, to within about 2 cm. In that photo it stands about 0.18 m closer to the hall wall than in the model, where the doorways and floor register around it are also placed differently. These sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
 
-The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
+Heights on the coat stand were scaled from calibration photo 2351 using the measured ceiling. Its place in the room, the depth of each peg, the sizes of the hats and hoodie, and every side the photos do not show are estimates. The print and badges were redrawn by eye.
+
+### Estimated clothes by the entry door
+
+Lengths run from the base of the neck to the hem, and sleeves from the armhole to the cuff.
+
+- Maroon hoodie on hook 1, 0.66 m long with 0.60 m sleeves.
+- Black quilted jacket on hook 3, 0.62 m long with 0.50 m sleeves.
+- Black hooded softshell on hook 4, 0.52 m long with 0.45 m sleeves.
+
+They were judged against the hook rail in references 2327 and 2334. Nothing was measured, and the sides facing the wall are guesses. Their sizes are set in drape.js.
+
+The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel, media stand, coat stand, scratching post and guitar bypass horizontal stretching.
 
 Update furniture geometry, block() footprints and lighting proxies together, then bake again. Verify all five views after edits.
 

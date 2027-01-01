@@ -308,6 +308,19 @@ Written from round 3. Agents have not used it yet, and testing on two more objec
 | `scene measure` accepts edges | Recovered a known camera from three points and four edges |
 | Added a line about one-sided previews before a bake | Not testable by script |
 
+### Added to the room · 31 December 2026
+
+The room now has stand-2, garments-2, quilt-2, post-1 and coats-1. I chose between pairs by eye against the photos, knowing which run made each, so this says nothing about the skill. The runs not chosen are kept as patches in [round 2](../evals/refine-3d-scene/results/round-2).
+
+Joining them took some work that no single run could show:
+
+- garments-2 and coats-1 had each written the same step that lays cloth flat before the light is baked. One copy remains, in [flat.js](../bake/flat.js).
+- The new stand is taller and wider than the one the clothes were settled beside, so they were settled again.
+- garments-2 and quilt-2 each added a file called `cloth.js`. The quilt's is now [quilt.js](../src/quilt.js).
+- quilt-2's test found the quilt by its number of points, and the hoodie has more. It now looks for a name.
+
+**For later rounds.** The project has changed, so new runs start from a better room, and the evaluation tasks for these five objects no longer fit it.
+
 ### Ideas waiting for a reason
 
 From the SceneAnything paper and OpenSceneAnything, an independent copy of its method. The paper's [supplement](https://research.nvidia.com/labs/rtr/project/sceneanything/supplementary.pdf) says nothing about cloth. NVIDIA's page shows a kitchen, a gym and a lobby with Blender files, but three indoor scenes, two of a library and that lobby, are left out of its main score table because the rival methods failed on them. The copy has not run unattended on real video. Before any agent used version 3, it gained a short paragraph on blind comparison, a sentence on turning video, and a way to place objects from where they touch the floor, which both stand agents had worked out for themselves. The rest waits until a run shows the need.

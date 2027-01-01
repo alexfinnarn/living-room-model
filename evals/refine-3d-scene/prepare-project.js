@@ -14,8 +14,24 @@ if (out.startsWith(resolve(".") + "/"))
   throw Error("Use a folder outside the project, so the answers stay hidden");
 await mkdir(out); // Fails if it exists, so runs never share a folder.
 for (const name of [
-  ...["src", "bake", "docs", "tests", "references", "node_modules", "dist"],
-  ...["AGENTS.md", "README.md", "bake.js", "build.js", "preview.jpg"],
+  ...[
+    "src",
+    "bake",
+    "cloth",
+    "docs",
+    "tests",
+    "references",
+    "node_modules",
+    "dist",
+  ],
+  ...[
+    "AGENTS.md",
+    "README.md",
+    "bake.js",
+    "build.js",
+    "drape.js",
+    "preview.jpg",
+  ],
   ...["package.json", "package-lock.json", ".gitignore"],
 ])
   await cp(name, join(out, name), { recursive: true });

@@ -6,6 +6,8 @@ import {
   tvHeight,
   ottoman,
   coffeeTable,
+  mediaStand,
+  scratchingPost,
 } from "./dimensions.js";
 import image_tall from "./textures/tall.jpg";
 import image_skull from "./textures/skull.jpg";
@@ -15,7 +17,14 @@ import image_dogs from "./textures/dogs.jpg";
 import image_cat from "./textures/cat.jpg";
 import image_quilt from "./textures/quilt.jpg";
 import image_book from "./textures/book.jpg";
+import { postRadius, postTop, pegs, legs } from "./coatstand.js";
+import { hangCoats } from "./coats.js";
+import shape_hoodie from "./cloth/hoodie.bin";
+import shape_puffer from "./cloth/puffer.bin";
+import shape_shell from "./cloth/shell.bin";
+import { cloth } from "./cloth.js";
 import * as T from "three/webgpu";
+import { fold, padding } from "./quilt.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 const art = {
   tall: image_tall,
@@ -81,7 +90,8 @@ const charcoal = grain("#53515a", 2),
   black = "#16161b",
   white = "#f6f2e7",
   wall = "#e9dfcb",
-  gold = "#b88545";
+  gold = "#b88545",
+  mahogany = "#4f3a33";
 // Unlit materials shine in the bake. Power sets the light they give out there and
 // shown sets how bright the surface itself looks in the room.
 function glow(c, power = 1, shown = 1) {
@@ -94,6 +104,7 @@ function glow(c, power = 1, shown = 1) {
 export const glossy = [
   Object.assign(material(black), { roughness: 0.5 }),
   Object.assign(material(dark), { roughness: 0.6 }),
+  Object.assign(material(mahogany), { roughness: 0.55 }),
 ];
 function obj(parent, geometry, c, x, y, z) {
   const a = new T.Mesh(geometry, material(c));
@@ -333,7 +344,7 @@ for (const [p, x, w] of [
       b(leaf, a, y, 0.029, 0.298, 0.493, 0.032, wall, 0.012);
   oval(leaf, 0.7, 0.97, 0.07, 0.04, 0.04, 0.045, dark);
 }
-// Sectional, quilt and pillows.
+// Sectional, quilt, throw and pillows.
 function sofa(p, n) {
   const w = n * 0.78;
   b(p, 0, 0.218, 0.49, w, 0.36, 0.94, charcoal, 0.067);
@@ -351,14 +362,167 @@ b(back, -0.876, 0.455, 0.5, 0.205, 0.71, 0.98, charcoal, 0.084);
 b(right, 0.35, 0.46, 0.49, 0.198, 0.726, 0.95, charcoal, 0.077);
 block(0.68, -1.68, 3.35, 1.06);
 block(2.04, -0.4, 1.03, 1.7);
-b(back, 0.727, 0.558, 0.64, 0.836, 0.062, 0.68, red, 0.029);
-b(back, 0.021, 0.574, 0.652, 0.88, 0.075, 0.66, wall, 0.034);
-tile(back, 0.022, 0.613, 0.65, 0.866, 0.65, "quilt", -R);
+// Add a fold of cloth centred on x, z. See quilt.js for the shape.
+function drape(p, x, z, w, d, t, c, { base, bend, puff = () => 0, reach }) {
+  const rest = (a, e) => base(a + x, e + z);
+  return obj(p, fold(w, d, t, { base: rest, bend, puff, reach }), c, x, 0, z);
+}
+// Quilt from reference 2330, folded over so its red backing shows at one end.
+// Each layer rests on the seat and on the layers below it.
+{
+  const p = group(back, 0.32, 0, 0.645, 0.035),
+    ramp = T.MathUtils.smoothstep,
+    // Top of the seat. It dips at the seams and rounds off at the front.
+    seat = (x, z) => {
+      const over = Math.max(0, z + 0.645 - 0.906),
+        seam = (x + 0.38) / 0.78;
+      return (
+        0.475 +
+        Math.sqrt(Math.max(0, 0.073 ** 2 - over ** 2)) -
+        0.014 * Math.exp(-((16 * (seam - Math.round(seam))) ** 2))
+      );
+    },
+    wavy = (x, z) => [
+      x + 0.007 * Math.sin(11 * z + 1),
+      z + 0.009 * Math.sin(8 * x + 0.6) + 0.004 * Math.sin(19 * x),
+    ],
+    slant = (x, z) => [
+      x + 0.02 * Math.sin(7 * z),
+      z - 0.3 * (x + 0.2) * ramp(z, -0.29, 0.29),
+    ],
+    diamonds = (u, v) => 0.013 * padding(3 * u, 5 * v);
+  // Red cotton with pale stitches and the cream lining of the open edge.
+  const backing = new T.MeshStandardMaterial({
+    map: texture((g, w, h) => {
+      g.fillStyle = "#8e2433";
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 12000; i++) {
+        g.fillStyle = i % 2 ? "#d8808a38" : "#4a081438";
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      for (const [width, color] of [
+        [22, "#4a081420"],
+        [8, "#4a081440"],
+        [1.2, "#e9b9b090"],
+      ]) {
+        g.lineWidth = width;
+        g.strokeStyle = color;
+        g.beginPath();
+        for (let i = -5; i < 3; i++)
+          for (const y of [0, h]) {
+            g.moveTo((i * w) / 3, y);
+            g.lineTo(((i + 5) * w) / 3, h - y);
+          }
+        g.stroke();
+      }
+      g.fillStyle = "#d9cbb4";
+      g.strokeStyle = "#3d0a14";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(w * 0.9, h * 0.1);
+      g.quadraticCurveTo(w * 0.93, h * 0.32, w * 0.9, h * 0.52);
+      g.quadraticCurveTo(w * 0.885, h * 0.3, w * 0.9, h * 0.1);
+      g.stroke();
+      g.fill();
+    }),
+  });
+  // Lower fold. Its left end shows the backing behind and patchwork in front.
+  drape(p, -0.1, -0.13, 0.74, 0.3, 0.034, backing, { base: seat, bend: wavy });
+  drape(p, -0.095, 0.115, 0.73, 0.25, 0.032, "quilt", {
+    base: seat,
+    bend: wavy,
+  });
+  // Turned end. The far corner leans up against the back cushion and a layer
+  // below it fills the gap.
+  drape(p, 0.595, -0.09, 0.36, 0.36, 0.04, backing, {
+    base: seat,
+    bend: slant,
+  });
+  drape(p, 0.565, -0.01, 0.4, 0.55, 0.042, backing, {
+    base: (x, z) =>
+      seat(x, z) +
+      0.04 * ramp(x, 0.4, 0.5) * (1 - ramp(z, 0, 0.12)) +
+      0.075 * ramp(x, 0.38, 0.72) * (1 - ramp(z, -0.3, 0.12)),
+    bend: slant,
+    puff: diamonds,
+  });
+  // Upper fold. The picture spans 2.56 by 1.86 blocks, stitched in thirds.
+  drape(p, 0, 0, 0.9, 0.58, 0.04, "quilt", {
+    base: (x, z) =>
+      seat(x, z) +
+      0.03 * (1 - ramp(z, 0.19, 0.27)) * (1 - ramp(x, 0.2, 0.36)) +
+      0.052 * ramp(x, 0.26, 0.42),
+    bend: wavy,
+    puff: (u, v) =>
+      0.011 * padding(3 * (2.56 * u - 0.5), 3 * (1.86 * v - 0.62)) +
+      0.007 * Math.sin(9 * u + 4 * v + 1) +
+      0.006 * Math.sin(8 * v - 7 * u) -
+      0.016 * Math.exp(-((u - 0.4) ** 2 + (v - 0.62) ** 2) / 0.008),
+    reach: [0.03, 0.07],
+  }).name = "quilt";
+}
+// Argyle throw left crumpled in the corner beside the pillow.
+{
+  const p = group(right, -0.945, 0, 0.6, 0.12),
+    seat = () => 0.546,
+    limp = (x, z) => [
+      x + 0.022 * Math.sin(9 * z + 0.5) + 0.008 * Math.sin(23 * z),
+      z + 0.02 * Math.sin(10 * x + 2) + 0.008 * Math.sin(27 * x + 1),
+    ];
+  const argyle = new T.MeshStandardMaterial({
+    map: texture((g, w, h) => {
+      const n = 5,
+        s = w / n;
+      g.fillStyle = "#cbab7c";
+      g.fillRect(0, 0, w, h);
+      for (let j = 0; j <= 2 * n; j++)
+        for (let i = 0; i <= n; i++) {
+          const x = (i + (j % 2) / 2) * s,
+            y = (j * s) / 2;
+          g.fillStyle =
+            j % 2 ? "#27345a" : ["#d9cba9", "#85776b"][(i + j / 2) % 2];
+          g.beginPath();
+          g.moveTo(x, y - s / 2);
+          g.lineTo(x + s / 2, y);
+          g.lineTo(x, y + s / 2);
+          g.lineTo(x - s / 2, y);
+          if (j % 2 === 0 || (i + (j - 1) / 2) % 2) g.fill();
+        }
+      g.strokeStyle = "#efe6d0";
+      g.lineWidth = 2;
+      g.setLineDash([9, 7]);
+      g.beginPath();
+      for (let i = -n; i < n; i++)
+        for (const y of [0, h]) {
+          g.moveTo((i + 0.25) * s, y);
+          g.lineTo((i + 0.25) * s + h, h - y);
+        }
+      g.stroke();
+      // Whipped hem and fleece.
+      g.strokeStyle = "#e6d6b4";
+      g.lineWidth = 16;
+      g.setLineDash([4, 3]);
+      g.strokeRect(8, 8, w - 16, h - 16);
+      for (let i = 0; i < 20000; i++) {
+        g.fillStyle = i % 2 ? "#ffffff16" : "#00000020";
+        g.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+      }
+    }),
+  });
+  const crease = (a) => (0.5 + 0.5 * Math.sin(a)) ** 3;
+  drape(p, -0.02, 0.035, 0.52, 0.48, 0.026, argyle, { base: seat, bend: limp });
+  drape(p, 0.02, 0.02, 0.44, 0.44, 0.022, argyle, {
+    base: () => seat() + 0.026,
+    bend: limp,
+    puff: (u, v) =>
+      0.03 * crease(9 * u + 5 * v + 1.5 * Math.sin(5 * v)) +
+      0.02 * crease(11 * v - 6 * u + 2 * Math.sin(4 * u) + 2),
+  });
+}
 b(right, -0.231, 0.574, 0.659, 0.847, 0.064, 0.65, teal, 0.031);
 b(right, -0.23, 0.431, 0.966, 0.854, 0.327, 0.067, teal, 0.032);
 b(right, -0.23, 0.901, 0.426, 0.498, 0.52, 0.186, teal, 0.091).rotation.x =
   -0.393;
-tile(right, -0.952, 0.568, 0.58, 0.505, 0.514, "quilt", -R);
 // Ottoman in the sofa fabric on short wooden legs.
 {
   const { x, z, width, depth, height } = ottoman,
@@ -431,26 +595,17 @@ b(pillow, 0, 0, 0, 0.37, 0.406, 0.161, "#c98042", 0.073);
 tile(pillow, 0, 0, 0.082, 0.333, 0.369, "cat");
 block(-2.27, -0.53, 0.56, 1.47);
 const rack = group(left, -0.38, 0, 0.451);
-cyl(rack, 0, 0.97, 0, 0.028, 1.94, dark);
-cyl(rack, 0, 0.04, 0, 0.231, 0.058, dark);
-for (let i = 0; i < 4; i++) {
-  const a = group(rack, 0, 0, 0, i * R);
-  line(a, [0, 1.49, 0], [0.18, 1.704, 0], 0.016, dark);
-  b(
-    a,
-    0.146,
-    1.129,
-    0,
-    0.209,
-    0.861,
-    0.314,
-    [black, dark, "#283e43", "#382c32"][i],
-    0.091,
-  ).rotation.z = 0.1;
-}
-cyl(rack, 0, 1.91, 0, 0.19, 0.025, black);
-oval(rack, 0, 1.94, 0, 0.144, 0.116, 0.14, black);
-block(-2.1, 0.38, 0.58, 0.57);
+rack.name = "coat stand";
+// Its parts are in metres. See coatstand.js.
+rack.scale.set(1 / sz, 1, 1 / sx);
+line(rack, [0, 0.4, 0], [0, postTop, 0], postRadius, mahogany);
+cyl(rack, 0, 1.377, 0, postRadius + 0.0004, 0.003, black);
+for (const { base, tip } of Object.values(pegs))
+  line(rack, base, tip, 0.011, mahogany);
+for (const [from, to] of Object.values(legs))
+  line(rack, from, to, 0.016, mahogany);
+hangCoats(rack, { obj, oval, texture });
+block(-2.106, 0.372, 0.618, 0.55);
 b(left, 0.29, 0.257, 0.902, 0.46, 0.514, 0.21, black, 0.044);
 b(left, 0.29, 0.424, 1.01, 0.24, 0.01, 0.008, glow("#395cff"));
 block(-1.65, -0.29, 0.22, 0.46);
@@ -634,35 +789,160 @@ for (let i = 0; i < 2; i++) {
 }
 block(-1.189, -0.796, 0.54, 0.52);
 // TV, console and hooks by entry.
-// Open media stand with consoles, books, papers and remotes.
-for (const y of [0.055, 0.281, 0.494])
-  b(front, 0.114, y, 0.247, 1.76, 0.04, 0.416, black, 0.006);
-for (const u of [-0.744, -0.18, 0.408, 0.972])
-  b(front, u, 0.248, 0.246, 0.038, 0.496, 0.405, black);
-b(front, 0.114, 0.27, 0.05, 1.73, 0.44, 0.019, dark);
-b(front, 0.097, 0.348, 0.324, 0.31, 0.088, 0.204, white, 0.012);
-b(front, 0.076, 0.353, 0.428, 0.2, 0.004, 0.004, black);
-for (const u of [0.049, 0.155])
-  oval(front, u, 0.422, 0.346, 0.055, 0.039, 0.07, white);
-for (const u of [-0.48, 0.71, 0.1])
-  for (let i = 0; i < 4; i++) {
-    const y = (u === 0.1 ? 0.0925 : 0.3185) + i * 0.038;
-    b(
-      front,
-      u,
-      y,
-      0.29,
-      0.263,
-      0.035,
-      0.268,
-      [red, teal, wall, dark][i],
-    ).rotation.y = 0.07 * i;
+// Two-bay media stand in black wood. Built in metres, with local X toward the entry
+// door and Z = 0 at the centre of its depth.
+const media = group(front, -mediaStand.x, 0, 2.2 - mediaStand.z);
+media.scale.set(1 / sx, 1, 1 / sz);
+{
+  const { x, z, width, depth, height } = mediaStand,
+    ash = new T.MeshStandardMaterial({
+      roughness: 0.5,
+      map: texture((g, w, h) => {
+        g.fillStyle = "#1b1b1e";
+        g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2600; i++) {
+          const u = Math.random() * w,
+            v = Math.random() * h,
+            long = 30 + Math.random() * 150;
+          g.fillStyle = i % 3 ? "#08080a55" : "#55555c30";
+          for (const s of [0, w]) g.fillRect(u - s, v, long, 1);
+        }
+      }),
+    });
+  ash.map.wrapS = ash.map.wrapT = T.RepeatWrapping;
+  glossy.push(ash);
+  // A board at true size. The grain follows its length and repeats every 0.6 m.
+  const board = (x, y, z, w, h, d) => {
+    const shape = new T.BoxGeometry(w, h, d),
+      { position, uv } = shape.attributes,
+      upright = h > w;
+    for (let i = 0; i < uv.count; i++) {
+      const p = new T.Vector3().fromBufferAttribute(position, i),
+        face = Math.floor(i / 8),
+        a = face ? p.x : p.z,
+        c = face === 1 ? p.z : p.y,
+        [along, across] = upright && face !== 1 ? [c, a] : [a, c];
+      uv.setXY(i, along / 0.6 + x + y, across / 0.6 + x - y);
+    }
+    return obj(media, shape, ash, x, y, z);
+  };
+  const lip = 0.02,
+    slab = 0.022,
+    leg = 0.052,
+    under = height - slab,
+    side = width / 2 - lip - leg / 2,
+    face = depth / 2 - lip,
+    bay = side - leg / 2 - leg / 2;
+  board(0, height - slab / 2, 0, width, slab, depth);
+  for (const u of [-1, 1]) {
+    for (const v of [-1, 1])
+      board(u * side, under / 2, v * (face - leg / 2), leg, under, leg);
+    board(u * side, (under + 0.04) / 2, 0, 0.018, under - 0.04, 2 * face - leg);
   }
-for (const u of [-0.648, 0.821]) {
-  b(front, u, 0.52, 0.342, 0.165, 0.01, 0.144, white).rotation.y = 0.23;
-  b(front, u, 0.541, 0.34, 0.064, 0.026, 0.121, dark, 0.006).rotation.y = -0.27;
+  // Rails above and below the openings, and the upright between them.
+  board(0, under - 0.021, face - 0.014, 2 * side - leg, 0.042, 0.02);
+  board(0, 0.08, face - 0.014, 2 * side - leg, 0.08, 0.02);
+  board(0, (under + 0.046) / 2, 0, leg, under - 0.046, 2 * face);
+  board(
+    0,
+    (under + 0.04) / 2,
+    0.006 - face,
+    2 * side - leg,
+    under - 0.04,
+    0.012,
+  );
+  // One raised bottom shelf. The hall side has its middle shelf a notch lower.
+  board(0, 0.109, -0.006, 2 * side - leg, 0.022, 2 * face - 0.036);
+  for (const [u, y] of [
+    [-1, 0.365],
+    [1, 0.39],
+  ])
+    board((u * side) / 2, y - 0.011, -0.009, bay, 0.022, 2 * face - 0.042);
+  block(x, z, width / sx, depth / sz);
 }
-b(front, 0.114, 0.5405, 0.306, 0.576, 0.053, 0.221, dark);
+// Left bay. Game console with two controllers, dark cases and a boxed set.
+b(media, -0.215, 0.397, 0.02, 0.295, 0.064, 0.23, white, 0.006);
+b(media, -0.255, 0.389, 0.1355, 0.17, 0.004, 0.002, black);
+cyl(media, -0.085, 0.4, 0.135, 0.006, 0.002, dark).rotation.x = R;
+for (const u of [-0.285, -0.145]) {
+  const pad = group(media, u, 0.429, 0.045);
+  oval(pad, 0, 0.022, 0, 0.056, 0.022, 0.032, white);
+  for (const s of [-1, 1]) {
+    oval(pad, s * 0.05, 0.016, 0.03, 0.019, 0.018, 0.046, white).rotation.y =
+      s * 0.3;
+    cyl(pad, s * 0.026, 0.042, 0.002, 0.007, 0.012, dark);
+  }
+}
+b(media, -0.47, 0.42, -0.03, 0.14, 0.11, 0.2, black, 0.012);
+b(media, -0.585, 0.41, 0.02, 0.018, 0.09, 0.13, "#2a8fc4", 0.004);
+b(media, -0.15, 0.205, -0.02, 0.2, 0.17, 0.21, wall);
+b(media, -0.15, 0.305, -0.02, 0.206, 0.03, 0.216, "#b3203c");
+// A book lying flat, with its pages toward the room and the spine on the left.
+function volume(x, y, z, w, h, d, cover, yaw = 0) {
+  const a = group(media, x, y, z, yaw);
+  b(a, 0.002, h / 2, -0.002, w - 0.006, h - 0.006, d - 0.006, white);
+  for (const v of [0.0015, h - 0.0015]) b(a, 0, v, 0, w, 0.003, d, cover);
+  b(a, 0.0015 - w / 2, h / 2, 0, 0.003, h, d, cover);
+}
+// Right bay. Parts bag, zipped case and books, with a power strip below.
+b(media, 0.09, 0.425, 0.07, 0.1, 0.07, 0.11, "#9ea5aa", 0.028).rotation.y = 0.3;
+b(media, 0.105, 0.452, 0.08, 0.055, 0.04, 0.07, "#5f8fc0", 0.018).rotation.y =
+  -0.2;
+b(media, 0.255, 0.4125, 0.02, 0.195, 0.045, 0.22, "#77767a", 0.02);
+b(media, 0.255, 0.4525, 0.02, 0.193, 0.041, 0.218, "#85848a", 0.02);
+volume(0.55, 0.39, 0.015, 0.22, 0.036, 0.25, "#5b2f25");
+b(media, 0.535, 0.447, 0.02, 0.075, 0.042, 0.2, white);
+b(media, 0.6145, 0.447, 0.02, 0.084, 0.042, 0.2, "#3a78b5");
+b(media, 0.35, 0.2, -0.1, 0.175, 0.16, 0.05, "#6b6a6e");
+b(media, 0.35, 0.29, -0.1, 0.175, 0.02, 0.05, "#a39c8d");
+["#28483d", black, wall, black, "#3b2b2b", dark, "#d2703a", white].forEach(
+  (c, i) => {
+    const h = 0.2 - 0.013 * ((i * 3) % 4);
+    b(media, 0.462 + i * 0.026, 0.12 + h / 2, -0.128, 0.0235, h, 0.1, c);
+  },
+);
+volume(0.5, 0.12, 0.045, 0.17, 0.018, 0.21, "#3f6f58", -0.25);
+{
+  const strip = group(media, 0.49, 0.1515, 0.075, 0.12);
+  b(strip, 0, 0, 0, 0.25, 0.027, 0.046, white, 0.008);
+  for (let i = 0; i < 6; i++)
+    b(strip, -0.1 + i * 0.03, 0.0135, 0, 0.013, 0.002, 0.018, "#6d6963");
+  b(strip, 0.095, 0.0135, 0, 0.022, 0.003, 0.016, black);
+  const cord = new T.CatmullRomCurve3(
+    [
+      [0.123, 0, 0],
+      [0.155, 0.02, -0.01],
+      [0.14, 0.06, -0.05],
+      [0.07, 0.045, -0.075],
+      [0.02, 0.012, -0.05],
+    ].map((v) => new T.Vector3(...v)),
+  );
+  obj(strip, new T.TubeGeometry(cord, 24, 0.004, 8), white, 0, 0, 0);
+}
+// On top, a small computer, a streaming box, post, earbuds, phone and glasses.
+b(media, -0.6, 0.591, 0.07, 0.05, 0.002, 0.085, "#cdbb9c").rotation.y = 0.7;
+b(media, -0.49, 0.599, 0.03, 0.066, 0.018, 0.092, "#b8283a", 0.003);
+b(media, -0.49, 0.612, 0.029, 0.067, 0.012, 0.092, white, 0.004);
+b(media, -0.39, 0.6075, 0.03, 0.1, 0.035, 0.1, black, 0.012);
+{
+  const post = group(media, 0.31, 0.591, 0.118, 0.42);
+  b(post, 0, 0, 0, 0.15, 0.002, 0.1, white);
+  b(post, -0.04, 0.0015, 0.012, 0.066, 0.001, 0.07, "#2f57a0");
+  b(post, -0.038, 0.0025, 0.016, 0.054, 0.001, 0.046, white);
+}
+oval(media, 0.43, 0.602, 0.05, 0.032, 0.013, 0.025, white);
+b(media, 0.495, 0.5945, 0.118, 0.075, 0.009, 0.11, wall, 0.004).rotation.y =
+  -0.4;
+b(media, 0.495, 0.6, 0.118, 0.066, 0.003, 0.1, dark).rotation.y = -0.4;
+for (const u of [0.592, 0.648]) {
+  oval(media, u, 0.611, 0.1, 0.025, 0.021, 0.005, black);
+  line(media, [u, 0.612, 0.098], [u * 1.02, 0.595, -0.03], 0.003, black);
+}
+line(media, [0.612, 0.615, 0.1], [0.628, 0.615, 0.1], 0.003, black);
+for (const v of [0.02, 0.062])
+  line(media, [0.53, 0.596, v], [0.67, 0.596, 0.05 - v], 0.006, "#dd6a25");
+// Sloping metal foot of the TV.
+b(media, 0, 0.622, 0.0375, 0.43, 0.006, 0.11, "#737378").rotation.x = 0.6;
 b(
   front,
   0.114,
@@ -677,9 +957,8 @@ b(
 const glass = new T.MeshStandardMaterial({ color: "#08080b", roughness: 0.12 });
 glossy.push(glass);
 tile(front, 0.114, 1.014, 0.256, tvWidth / sx, tvHeight, glass);
-b(front, 0.114, 0.62, 0.221, 0.152, 0.13, 0.042, black);
-block(-0.114, 1.965, 1.78, 0.47);
-b(front, 0.887, 1.035, 0.092, 0.274, 1.05, 0.165, "#af8b5a");
+b(front, 0.114, 0.6375, 0.221, 0.152, 0.095, 0.042, black);
+b(front, 0.887, 1.075, 0.092, 0.274, 0.97, 0.165, "#af8b5a");
 for (let i = 0; i < 2; i++)
   obj(
     front,
@@ -700,24 +979,95 @@ for (let i = 0; i < 4; i++)
     0.011,
     black,
   );
-b(
-  front,
-  1.179,
-  0.814,
-  0.171,
-  0.262,
-  1.226,
-  0.188,
-  "#713337",
-  0.089,
-).rotation.z = 0.051;
-for (let i = 0; i < 9; i++)
-  b(front, 1.746, 1.37 - i * 0.091, 0.166, 0.398, 0.119, 0.19, black, 0.056);
-for (const u of [1.534, 1.96])
-  b(front, u, 1.008, 0.227, 0.123, 0.735, 0.142, dark, 0.055).rotation.z =
-    u > 1.7 ? 0.12 : -0.12;
-oval(front, 1.394, 1.344, 0.218, 0.115, 0.112, 0.099, "#be182b");
-oval(front, 1.394, 1.258, 0.285, 0.109, 0.022, 0.108, "#a5182b").rotation.x =
+// Clothes shaped by npm run drape, in metres along the wall. Their textures have
+// a column each for the body, the two sleeves and the hood or collar. The body
+// runs from the hem up, the sleeves from the shoulder down.
+function fabric(color, roughness, draw) {
+  const map = texture(
+    (g, w, h) => {
+      g.fillStyle = color;
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 60000; i++) {
+        g.fillStyle = i % 2 ? "#ffffff0c" : "#00000018";
+        g.fillRect(Math.random() * w, Math.random() * h, 1, 3);
+      }
+      for (let part = 0; part < 4; part++) {
+        const seam = (v, size, c = "#0000006b") => {
+          g.fillStyle = c;
+          g.fillRect((part * w) / 4, (1 - v) * h - size / 2, w / 4, size);
+        };
+        draw(g, part, seam, (part * w) / 4, w / 4, h);
+      }
+    },
+    2048,
+    1024,
+  );
+  return new T.MeshStandardMaterial({ map, roughness, side: T.DoubleSide });
+}
+// Knitted bands at the hem and cuffs.
+function ribs(g, x, y, w, h) {
+  for (let i = 0; i < w; i += 6) {
+    g.fillStyle = "#00000040";
+    g.fillRect(x + i, y, 2, h);
+    g.fillStyle = "#ffffff12";
+    g.fillRect(x + i + 3, y, 2, h);
+  }
+}
+const fleece = fabric("#54353e", 1, (g, part, seam, x, w, h) => {
+    if (part === 0) {
+      ribs(g, x, h * 0.91, w, h * 0.09);
+      seam(0.09, 4);
+      seam(0.985, 4);
+    } else if (part < 3) {
+      ribs(g, x, 0, w, h * 0.1);
+      seam(0.9, 4);
+      seam(0.02, 4);
+    } else {
+      seam(0.07, 3);
+    }
+  }),
+  channels = [12, 11, 11],
+  nylon = fabric("#29272a", 0.5, (g, part, seam, x, w, h) => {
+    for (let i = 1; i < channels[part]; i++) {
+      const y = 1 - i / channels[part];
+      seam(y, 4, "#00000080");
+      // Puckers where the stitches gather the cloth.
+      for (let k = 0; k < 90; k++) {
+        g.fillStyle = k % 2 ? "#0000002c" : "#ffffff07";
+        const size = 6 + Math.random() * 22;
+        g.fillRect(
+          x + Math.random() * w,
+          (1 - y) * h - size * Math.random(),
+          2,
+          size,
+        );
+      }
+    }
+  }),
+  softshell = fabric("#37353a", 0.9, (g, part, seam) => {
+    seam(part ? 0.95 : 0.04, 3);
+  });
+glossy.push(nylon);
+const clothes = group(front, 0, 0, 0);
+clothes.name = "clothes";
+clothes.scale.set(1 / sx, 1, 1 / sz);
+obj(clothes, cloth(shape_hoodie), fleece, 0, 0, 0);
+obj(clothes, cloth(shape_shell), softshell, 0, 0, 0);
+// Down fills each channel between two rows of stitches.
+obj(
+  clothes,
+  cloth(shape_puffer, (part, u, v) =>
+    part === 3
+      ? 0
+      : 0.0055 * Math.sqrt(Math.abs(Math.sin(v * pi * channels[part]))),
+  ),
+  nylon,
+  0,
+  0,
+  0,
+);
+oval(front, 1.394, 1.344, 0.178, 0.115, 0.112, 0.099, "#be182b");
+oval(front, 1.394, 1.258, 0.245, 0.109, 0.022, 0.108, "#a5182b").rotation.x =
   0.46;
 // Textured foam roller and mat beside the console.
 b(scene, -0.56, 0.008, 1.403, 1.19, 0.012, 0.674, "#302e2c");
@@ -734,7 +1084,7 @@ for (let i = 0; i < 13; i++)
     "#c4b84c",
   );
 block(-0.767, 1.59, 0.164, 0.164);
-block(-1.49, 2.042, 0.94, 0.32);
+block(-1.585, 1.972, 1.17, 0.456);
 // Cross-braced bench and separate shoe rack.
 for (const u of [-0.14, 1.2])
   line(left, [u, 0.045, 0.149], [1.06 - u, 0.337, 0.149], 0.014, white);
@@ -805,14 +1155,285 @@ obj(
   0.0065,
   0.352,
 );
-// Scratching post, floor register and a black cat at the hall.
-const post = group(scene, 1.85, 0, 1.537);
-b(post, 0, 0.025, 0, 0.421, 0.046, 0.421, wood);
-b(post, 0, 0.439, 0, 0.151, 0.819, 0.151, "#bd9b73");
-for (let i = 0; i < 34; i++)
-  b(post, 0, 0.061 + 0.023 * i, 0, 0.156, 0.012, 0.156, "#d5ba94");
-b(post, 0, 0.86, 0, 0.215, 0.041, 0.215, wood);
-block(1.85, 1.537, 0.421, 0.421);
+// Scratching post. A square column in ribbed sisal carpet, clawed to fluff halfway
+// up, between a collar on the base and a cap. Shaped after reference 2332.
+{
+  const { x, z, height, base, collar, column, cap } = scratchingPost,
+    post = group(scene, x, 0, z),
+    slab = 0.016,
+    ply = 0.0265,
+    top = height - ply,
+    tall = top - slab,
+    fluff = 0.44,
+    fibreboard = grain("#9a6f49", 1),
+    seam = "#6b442a";
+  post.scale.set(1 / sx, 1, 1 / sz);
+  b(post, 0, slab / 2, 0, base, slab, base, fibreboard, 0.002);
+  // The collar and cap are each two layers with a dark line between them.
+  for (const [y, w] of [
+    [slab, collar],
+    [top, cap],
+  ]) {
+    b(post, 0, y + ply / 2, 0, w - 0.001, ply - 0.002, w - 0.001, seam);
+    for (const v of [0.24, 0.76])
+      b(post, 0, y + ply * v, 0, w, ply * 0.48, w, fibreboard);
+  }
+  tile(
+    post,
+    0,
+    slab + ply + 0.0006,
+    0,
+    column + 0.004,
+    column + 0.004,
+    seam,
+    -R,
+  );
+  // Screw holes and a scar where something was once fixed to the cap.
+  const holes = texture(
+    (g, w, h) => {
+      g.fillStyle = "#a8835f";
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) {
+        g.fillStyle = i % 2 ? "#ffe2b41c" : "#4a240c1c";
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      g.fillStyle = "#3a1f10";
+      for (const [u, v, r] of [
+        [0.54, 0.31, 3.5],
+        [0.53, 0.76, 4],
+        [0.39, 0.54, 4],
+      ]) {
+        g.beginPath();
+        g.arc(u * w, v * h, r, 0, 2 * pi);
+        g.fill();
+      }
+      g.strokeStyle = "#5d341d";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0.48 * w, 0.52 * h, 12, 2.4, 6.6);
+      g.stroke();
+    },
+    256,
+    256,
+  );
+  tile(
+    post,
+    0,
+    height + 0.0006,
+    0,
+    cap - 0.001,
+    cap - 0.001,
+    new T.MeshStandardMaterial({ map: holes, roughness: 0.8 }),
+    -R,
+  );
+  // The carpet unrolled, two pixels to the millimetre. The sides run -Z, -X, +Z, +X.
+  const straw = ["#eadcc4", "#d3bd9c", "#bda282", "#a0845f", "#dfcdb0"];
+  const sisal = texture(
+    (g, w, h) => {
+      const side = w / 4,
+        ribs = 88,
+        pitch = w / ribs,
+        worn = (top - fluff) * 2000;
+      g.fillStyle = "#d3bd9e";
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < ribs; i++) {
+        g.fillStyle = "#7d644a78";
+        g.fillRect(i * pitch, 0, 3, h);
+        g.fillStyle = "#a88c6c78";
+        g.fillRect(i * pitch + 3, 0, 2, h);
+        g.fillStyle = "#f0e4ce78";
+        g.fillRect(i * pitch + 6, 0, 4, h);
+        for (let y = (i % 2) * 3; y < h; y += 6) {
+          g.fillStyle = Math.random() < 0.5 ? "#6f553830" : "#8f714c50";
+          g.fillRect(i * pitch + 3, y + Math.random() * 2, pitch - 3, 2);
+        }
+      }
+      // Uneven colour from handling.
+      for (let i = 0; i < 260; i++) {
+        g.fillStyle = i % 2 ? "#fff0d00c" : "#6b482a14";
+        g.beginPath();
+        g.ellipse(
+          Math.random() * w,
+          Math.random() * h,
+          20 + Math.random() * 60,
+          40 + Math.random() * 130,
+          0,
+          0,
+          2 * pi,
+        );
+        g.fill();
+      }
+      // The carpet joins down the middle of two sides and is pulled pale at the corners.
+      for (const x of [1.54, 3.5]) {
+        g.fillStyle = "#5a4330b0";
+        g.fillRect(x * side - 2, 0, 3, h);
+        g.fillStyle = "#f3e6cda0";
+        g.fillRect(x * side + 2, 0, 6, h);
+      }
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = "#f7ecd690";
+        g.fillRect(i * side - 3, 0, 6, h);
+      }
+      const hair = (x, y, length, lean, color, width) => {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(
+          x + lean * 0.2,
+          y + length * 0.6,
+          x + lean,
+          y + length,
+        );
+        g.stroke();
+      };
+      // Matted fluff hides the ribs in uneven patches, heaviest toward the wall.
+      const bell = () =>
+          (Math.random() + Math.random() + Math.random()) / 1.5 - 1,
+        clawed = (x) =>
+          worn +
+          45 * Math.sin(x / 47) +
+          35 * Math.sin(x / 19 + 2) +
+          330 * bell();
+      for (let i = 0; i < 9000; i++) {
+        const s = i % 9 < 4 ? 1 + Math.random() * 2 : Math.random() * 4,
+          x = s * side,
+          y = clawed(x);
+        g.fillStyle = ["#b0906c", "#c9b190", "#9a7a57"][i % 3] + "20";
+        g.beginPath();
+        g.ellipse(
+          x,
+          y,
+          5 + Math.random() * 12,
+          6 + Math.random() * 22,
+          Math.random() - 0.5,
+          0,
+          2 * pi,
+        );
+        g.fill();
+      }
+      for (let i = 0; i < 9000; i++) {
+        const s = i % 9 < 4 ? 1 + Math.random() * 2 : Math.random() * 4,
+          x = s * side,
+          y = clawed(x),
+          swirl = Math.sin(x / 31 + y / 53);
+        hair(
+          x,
+          y,
+          6 + Math.random() * 26,
+          swirl * 16 + (Math.random() - 0.5) * 22,
+          straw[i % 5] + "58",
+          1 + Math.random(),
+        );
+      }
+      // Claw marks lower down, darkest by the corner that faces the room.
+      for (let i = 0; i < 90; i++)
+        hair(
+          side * (i % 3 ? 1 + bell() * 0.3 : Math.random() * 4),
+          h - 460 + bell() * 260,
+          14 + Math.random() * 60,
+          (Math.random() - 0.5) * 12,
+          "#5a3d2578",
+          1 + Math.random() * 3,
+        );
+    },
+    1152,
+    Math.round(tall * 2000),
+  );
+  // Swelling in metres, by height and by distance around in sides.
+  const swell = (u, y) =>
+    0.0075 *
+    Math.exp(-(((y - fluff + 0.02 * Math.sin(u * 2.3)) / 0.085) ** 2)) *
+    (0.75 + 0.45 * Math.cos(((u - 2.5) * pi) / 2) + 0.2 * Math.sin(y * 70 + u));
+  const steps = 8,
+    rows = 40,
+    across = 4 * steps + 1,
+    round = 0.002,
+    position = [],
+    uv = [],
+    index = [];
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i < across; i++) {
+      const u = i / steps,
+        s = Math.floor(u) % 4,
+        t = (u % 1) - 0.5,
+        y = slab + (tall * j) / rows,
+        half = column / 2 - (t === -0.5 ? round : 0) + swell(u % 4, y),
+        c = [0, -1, 0, 1][s],
+        d = [-1, 0, 1, 0][s];
+      // Outward is [c, d] and the way around is [d, -c].
+      const along = t === -0.5 ? -half : 2 * t * half;
+      position.push(c * half + d * along, y, d * half - c * along);
+      uv.push(u / 4, j / rows);
+      if (j < rows && i < across - 1) {
+        const k = j * across + i;
+        index.push(k, k + 1, k + across + 1, k, k + across + 1, k + across);
+      }
+    }
+  const carpet = new T.BufferGeometry();
+  carpet.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  carpet.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  carpet.setIndex(index);
+  carpet.computeVertexNormals();
+  obj(
+    post,
+    carpet,
+    new T.MeshStandardMaterial({ map: sisal, roughness: 1 }),
+    0,
+    0,
+    0,
+  );
+  // Loose fibres stand out from the clawed corners.
+  const loose = new T.MeshStandardMaterial({
+    color: "#dccdb4",
+    roughness: 1,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    map: texture(
+      (g, w, h) => {
+        g.fillStyle = "#ffffff03";
+        g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 190; i++) {
+          const y = h * (0.06 + 0.8 * Math.random()),
+            reach =
+              w * Math.sin((pi * y) / h) * (0.2 + 0.75 * Math.random() ** 2);
+          g.strokeStyle = straw[i % 5];
+          g.lineWidth = 1 + Math.random() * 1.5;
+          g.beginPath();
+          g.moveTo(0, y);
+          g.bezierCurveTo(
+            reach,
+            y - 24 + Math.random() * 40,
+            reach * 1.1,
+            y - 10 + Math.random() * 50,
+            reach * Math.random() * 0.8,
+            y + 10 + Math.random() * 50,
+          );
+          g.stroke();
+        }
+      },
+      128,
+      512,
+    ),
+  });
+  for (const [u, v, w, h] of [
+    [-1, 1, 0.022, 0.15],
+    [1, 1, 0.025, 0.15],
+    [1, -1, 0.015, 0.12],
+  ]) {
+    const a = group(
+      post,
+      (u * column) / 2,
+      fluff,
+      (v * column) / 2,
+      Math.atan2(-v, u),
+    );
+    tile(a, w / 2, 0, 0, w, h, loose);
+  }
+  block(x, z, base / sx, base / sz);
+}
+// Floor register and a black cat at the hall.
 b(scene, 1.172, 0.009, 2.03, 0.59, 0.014, 0.288, black);
 for (let i = 0; i < 26; i++)
   b(scene, 0.902 + i * 0.021, 0.018, 2.03, 0.006, 0.006, 0.261, "#534e47");

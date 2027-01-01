@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./scene.js";
+import { scratchingPost, sx, sz } from "../src/dimensions.js";
 const { scene, T, MeshBVH } = await load();
 // Gaps up to 5 mm pass. They are too small to see and finer than the baked shadows.
 const LIMIT = 0.005,
@@ -90,4 +91,25 @@ test("a lifted object is reported", () => {
   assert.deepEqual(floating(solids()), []);
   assert.equal(hovering(solids()).length, 1);
   scene.remove(...added);
+});
+test("the scratching post is square and stands clear of the cat", () => {
+  const { x, z, height, base } = scratchingPost,
+    near = solids().filter(
+      ({ box }) =>
+        Math.abs(box.min.x + box.max.x - 2 * x * sx) < 0.03 &&
+        Math.abs(box.min.z + box.max.z - 2 * z * sz) < 0.03 &&
+        box.max.x - box.min.x < 0.5,
+    ),
+    size = new T.Vector3(),
+    whole = near.reduce((all, { box }) => all.union(box), new T.Box3());
+  whole.getSize(size);
+  assert.ok(Math.abs(size.x - base) < 1e-3 && Math.abs(size.z - base) < 1e-3);
+  assert.ok(Math.abs(whole.min.y) < 1e-3);
+  assert.ok(Math.abs(whole.max.y - height) < 2e-3);
+  const fur = solids().filter(
+    ({ box }) => box.min.x > 1.65 && box.min.z > 1 && box.max.z < 1.3,
+  );
+  assert.ok(fur.length > 4);
+  for (const part of fur)
+    for (const piece of near) assert.ok(!touching(part, piece), place(part));
 });

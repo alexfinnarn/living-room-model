@@ -15,7 +15,11 @@ test("shadow strength is bounded across the floor", () => {
     }
 });
 test("new entry furniture casts shadows without closing the central path", () => {
-  assert.ok(distance(1.85, 0.45, 1.537) < 0);
+  const { x, z, height, base } = scratchingPost;
+  assert.ok(distance(x, height / 2, z) < 0);
+  // Beside the column but over the base.
+  assert.ok(distance(x + (0.4 * base) / sx, height / 2, z) > 0.05);
+  assert.ok(distance(x + (0.4 * base) / sx, 0.008, z) < 0);
   assert.ok(distance(-0.767, 0.2, 1.59) < 0);
   assert.ok(distance(0.64, 1.15, 1.19) > 0.4);
 });
@@ -30,6 +34,8 @@ import {
   inch,
   ottoman,
   coffeeTable,
+  mediaStand,
+  scratchingPost,
 } from "../src/dimensions.js";
 test("interior dimensions and active TV rectangle match supplied sizes", () => {
   for (const [a, b] of [
@@ -68,4 +74,19 @@ test("ottoman and coffee table stand clear of the sectional and each other", () 
     (table.left - seat.right) * sx,
   ])
     assert.ok(gap > 0.03 && gap < 0.3, String(gap));
+});
+test("media stand carries the TV and clears the wall, mat and register", () => {
+  const { x, z, width, depth, height } = mediaStand,
+    front = z - depth / (2 * sz),
+    back = z + depth / (2 * sz);
+  assert.ok(distance(x, height / 2, z) < 0);
+  assert.ok(distance(x, height / 2, front - 0.05) > 0);
+  assert.ok(width > tvWidth + 0.1);
+  // The bottom of the bezel, from the panel centre in scene.js.
+  const gap = 1.012 - (tvHeight + 0.024) / 2 - height;
+  assert.ok(gap > 0.03 && gap < 0.1, String(gap));
+  assert.ok(2.2 - back > 0.028);
+  // The legs stand 20 mm inside the top, behind the mat's far edge.
+  assert.ok(front * sz + 0.02 >= (1.403 + 0.337) * sz);
+  assert.ok(x + width / (2 * sx) < 1.172 - 0.59 / 2);
 });

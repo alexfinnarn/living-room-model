@@ -9,7 +9,7 @@ const port = 5174,
 const { outputFiles } = await build({
   entryPoints: ["bake/bake.js"],
   bundle: true,
-  loader: { ".jpg": "dataurl" },
+  loader: { ".jpg": "dataurl", ".bin": "binary" },
   format: "iife",
   write: false,
 });
