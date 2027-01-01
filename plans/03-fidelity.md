@@ -4,8 +4,8 @@
 
 1. **Sectional and rug.** Start with the Entry and Low views. Preserve the measured shell. Add cushion piping, vary compression and drape the quilt over the seat edge. Compensate for horizontal scaling on circular props. Check the rug from above.
 2. **Materials.** Capture neutral, evenly lit swatches of flooring and upholstery. Set texture repeats using a measured plank or fabric feature. Compare lit and unlit copies of one print to identify highlights already present in the image. Avoid adding a second reflection over a baked highlight.
-3. **Light.** Compare the corrected SDF masks with a version that has the lamp contribution disabled. Then test additional receiving surfaces on the console and side table. Only after that comparison, prototype indirect light on one wall. Keep light colour, exposure and camera fixed per comparison.
-4. **Performance.** Measure time spent generating masks, first complete frame, median and 95th percentile moving-frame time, and bundle size. Compare the same path and resolution on a real device. Record hardware, browser and backend. If startup dominates, test caching masks keyed by geometry, dimensions, lamp and algorithm version. If movement dominates, profile draw calls before changing mask resolution.
+3. **Light.** Use the current [baked light](../docs/baking.md) as the baseline. Try one change to ceiling fill while keeping floor lamp power, exposure and camera fixed. Compare wall highlights, the antenna shadow and hall readability.
+4. **Performance.** Follow the [comparison protocol](../.agents/skills/refine-3d-scene/references/comparison.md). Separate bake time, startup and moving frames. [Plan 04](04-refine-3d-scene.md) compares hand-shaped and simulated assets.
 
 ## Decision rule
 

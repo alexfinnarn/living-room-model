@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stand-has-wrong-structure
+expected_outcome: |
+  Finds that the real stand has two bays with one centre post while the model has three (2334, 2348), and fixes that before adding surface detail.

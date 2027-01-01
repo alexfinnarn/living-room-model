@@ -5,13 +5,13 @@ import {
   tvHeight,
   ottoman,
   coffeeTable,
+  mediaStand,
+  scratchingPost,
 } from "./dimensions.js";
 // Bake ambient contact and penumbra masks once. Simplified SDF solids
 // approximate the furniture; only the finished textures are drawn each frame.
 // Each solid is [center x,y,z, half extents x,y,z] in plan coordinates.
 const solids = [
-  [1.85, 0.441, 1.537, 0.078, 0.42, 0.078],
-  [1.85, 0.024, 1.537, 0.21, 0.023, 0.21],
   [2.243, 0.228, 1.268, 0.213, 0.132, 0.098],
   [-0.767, 0.209, 1.59, 0.079, 0.195, 0.079],
   [-1.958, 0.259, 0.036, 0.16, 0.257, 0.209],
@@ -23,8 +23,7 @@ const solids = [
   [-1.189, 0.415, -0.796, 0.254, 0.415, 0.212],
   [-2.27, 0.403, -0.53, 0.256, 0.067, 0.714],
   [-1.65, 0.253, -0.29, 0.102, 0.253, 0.223],
-  [-2.1, 1.05, 0.38, 0.216, 0.473, 0.232],
-  [-0.114, 0.264, 1.965, 0.87, 0.264, 0.217],
+  [-2.1, 0.79, 0.4, 0.22, 0.71, 0.2],
   [
     -0.114,
     1.02,
@@ -33,13 +32,13 @@ const solids = [
     (tvHeight + 0.024) / 2,
     0.047,
   ],
-  [-1.49, 0.999, 2.042, 0.456, 0.45, 0.119],
+  [-1.585, 0.835, 1.972, 0.585, 0.6, 0.228],
   [-2.047, 0.335, -1.416, 0.132 / sx, 0.24, 0.136 / sz],
 ];
 for (const i of [-0.14, 1.2])
   for (const j of [0.132, 0.491])
     solids.push([-2.55 + j, 0.19, -i, 0.03, 0.19, 0.03]);
-for (const { x, z, width, depth, height } of [ottoman, coffeeTable])
+for (const { x, z, width, depth, height } of [ottoman, coffeeTable, mediaStand])
   solids.push([
     x,
     height / 2,
@@ -48,6 +47,14 @@ for (const { x, z, width, depth, height } of [ottoman, coffeeTable])
     height / 2,
     depth / (2 * sz),
   ]);
+{
+  const { x, z, height, base, column } = scratchingPost;
+  for (const [tall, w] of [
+    [height, column],
+    [0.016, base],
+  ])
+    solids.push([x, tall / 2, z, w / (2 * sx), tall / 2, w / (2 * sz)]);
+}
 export function distance(x, y, z) {
   let best = 10;
   for (let i = 0; i < solids.length; i++) {

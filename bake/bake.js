@@ -10,6 +10,7 @@ import {
 import { scene, loading, bakeOnly, lit } from "../src/scene.js";
 import { packLayout, signature } from "../src/lightmap.js";
 import { denoise, spread } from "./filter.js";
+import { unwrapFlat } from "./flat.js";
 const query = new URLSearchParams(location.search),
   size = 2048,
   samples = +(query.get("samples") ?? 640),
@@ -58,7 +59,7 @@ async function bake() {
   });
   // Only lit surfaces need space in the light map.
   for (const [o] of lights) o.removeFromParent();
-  const atlas = unwrapUVs(scene, { resolution: size, padding: 3 });
+  const atlas = unwrapFlat(scene, unwrapUVs, { resolution: size, padding: 3 });
   for (const [o, parent] of lights) parent.add(o);
   if (!atlas) throw Error("The room does not fit the light map");
   const sources = new Map(atlas.meshes.map((m) => [m.mesh, m.sourceVertices]));

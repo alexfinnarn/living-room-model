@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: window-photo-disagrees-with-light
+expected_outcome: |
+  Notices that the room is lit for night and that 2328 shows a dark window, while the outdoor view in 2349 is daylight. Suggests a simpler option first and does not claim the photo supplies depth.

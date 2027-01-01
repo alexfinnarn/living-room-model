@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "node build.js --dev",
+    "drape": "node drape.js",
     "bake": "node bake.js",
     "build": "node build.js",
+    "hoodie": "node cloth/hoodie.js",
     "test": "node --test",
-    "format:check": "prettier --check \"*.js\" \"{src,bake,tests}/**/*.js\""
+    "format:check": "prettier --check \"*.js\" \"{src,bake,cloth,tests}/**/*.js\""
   },
   "engines": {
     "node": "^22 || ^24"

@@ -1,0 +1,320 @@
+diff --git a/README.md b/README.md
+index e6be452..ccad77e 100644
+--- a/README.md
++++ b/README.md
+@@ -52,10 +52,11 @@ The reported length is about 77 in (1.96 m). The width and doorway offsets remai
+ 
+ - Ottoman, 1.00 × 0.80 m and 0.50 m high.
+ - Coffee table, 0.55 × 0.90 m and 0.45 m high.
++- Media stand, 1.47 × 0.40 m and 0.59 m high.
+ 
+-Both were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
++The ottoman and coffee table were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. The stand was scaled against the TV and the walls in references 2348 and 2349. Its depth is the least certain. All three sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
+ 
+-The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
++The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel, media stand and guitar bypass horizontal stretching.
+ 
+ Update furniture geometry, block() footprints and lighting proxies together, then bake again. Verify all five views after edits.
+ 
+diff --git a/docs/README.md b/docs/README.md
+index 9d32acd..fdd187c 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -28,7 +28,7 @@ The room is a manually modeled Three.js scene. Photographs guided placement, vid
+ 
+ A plan point `[x, y, z]` becomes `[x * sx, y, z * sz]` metres. Here `sx = 4.1656 / 5.10` and `sz = 3.9624 / 4.40`. A metre along X therefore occupies about 1.224 plan units. Heights already use metres. When adding an object of known width, identify the world axis first. A side wall's horizontal axis runs along world Z.
+ 
+-The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand cancels both horizontal scales before rotating the guitar. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
++The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand cancels both horizontal scales before rotating the guitar. The media stand cancels them too, so its boards and contents are written in metres. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
+ 
+ ## From source to pixels
+ 
+diff --git a/src/dimensions.js b/src/dimensions.js
+index 9370be9..8d4aa5e 100644
+--- a/src/dimensions.js
++++ b/src/dimensions.js
+@@ -33,3 +33,12 @@ export const coffeeTable = {
+   depth: 0.9,
+   height: 0.45,
+ };
++// Estimate from references 2348 and 2349, scaled against the TV and the wall.
++// The top overhangs the legs, so this is the size of the top.
++export const mediaStand = {
++  x: -0.114,
++  z: 1.943,
++  width: 1.47,
++  depth: 0.4,
++  height: 0.59,
++};
+diff --git a/src/lighting.js b/src/lighting.js
+index 74aa4d6..41eaed6 100644
+--- a/src/lighting.js
++++ b/src/lighting.js
+@@ -5,6 +5,7 @@ import {
+   tvHeight,
+   ottoman,
+   coffeeTable,
++  mediaStand,
+ } from "./dimensions.js";
+ // Bake ambient contact and penumbra masks once. Simplified SDF solids
+ // approximate the furniture; only the finished textures are drawn each frame.
+@@ -24,7 +25,6 @@ const solids = [
+   [-2.27, 0.403, -0.53, 0.256, 0.067, 0.714],
+   [-1.65, 0.253, -0.29, 0.102, 0.253, 0.223],
+   [-2.1, 1.05, 0.38, 0.216, 0.473, 0.232],
+-  [-0.114, 0.264, 1.965, 0.87, 0.264, 0.217],
+   [
+     -0.114,
+     1.02,
+@@ -39,7 +39,7 @@ const solids = [
+ for (const i of [-0.14, 1.2])
+   for (const j of [0.132, 0.491])
+     solids.push([-2.55 + j, 0.19, -i, 0.03, 0.19, 0.03]);
+-for (const { x, z, width, depth, height } of [ottoman, coffeeTable])
++for (const { x, z, width, depth, height } of [ottoman, coffeeTable, mediaStand])
+   solids.push([
+     x,
+     height / 2,
+diff --git a/src/scene.js b/src/scene.js
+index 6fc7421..e4b06ed 100644
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -6,6 +6,7 @@ import {
+   tvHeight,
+   ottoman,
+   coffeeTable,
++  mediaStand,
+ } from "./dimensions.js";
+ import image_tall from "./textures/tall.jpg";
+ import image_skull from "./textures/skull.jpg";
+@@ -634,35 +635,160 @@ for (let i = 0; i < 2; i++) {
+ }
+ block(-1.189, -0.796, 0.54, 0.52);
+ // TV, console and hooks by entry.
+-// Open media stand with consoles, books, papers and remotes.
+-for (const y of [0.055, 0.281, 0.494])
+-  b(front, 0.114, y, 0.247, 1.76, 0.04, 0.416, black, 0.006);
+-for (const u of [-0.744, -0.18, 0.408, 0.972])
+-  b(front, u, 0.248, 0.246, 0.038, 0.496, 0.405, black);
+-b(front, 0.114, 0.27, 0.05, 1.73, 0.44, 0.019, dark);
+-b(front, 0.097, 0.348, 0.324, 0.31, 0.088, 0.204, white, 0.012);
+-b(front, 0.076, 0.353, 0.428, 0.2, 0.004, 0.004, black);
+-for (const u of [0.049, 0.155])
+-  oval(front, u, 0.422, 0.346, 0.055, 0.039, 0.07, white);
+-for (const u of [-0.48, 0.71, 0.1])
+-  for (let i = 0; i < 4; i++) {
+-    const y = (u === 0.1 ? 0.0925 : 0.3185) + i * 0.038;
+-    b(
+-      front,
+-      u,
+-      y,
+-      0.29,
+-      0.263,
+-      0.035,
+-      0.268,
+-      [red, teal, wall, dark][i],
+-    ).rotation.y = 0.07 * i;
++// Two-bay media stand in black wood. Built in metres, with local X toward the entry
++// door and Z = 0 at the centre of its depth.
++const media = group(front, -mediaStand.x, 0, 2.2 - mediaStand.z);
++media.scale.set(1 / sx, 1, 1 / sz);
++{
++  const { x, z, width, depth, height } = mediaStand,
++    ash = new T.MeshStandardMaterial({
++      roughness: 0.5,
++      map: texture((g, w, h) => {
++        g.fillStyle = "#1b1b1e";
++        g.fillRect(0, 0, w, h);
++        for (let i = 0; i < 2600; i++) {
++          const u = Math.random() * w,
++            v = Math.random() * h,
++            long = 30 + Math.random() * 150;
++          g.fillStyle = i % 3 ? "#08080a55" : "#55555c30";
++          for (const s of [0, w]) g.fillRect(u - s, v, long, 1);
++        }
++      }),
++    });
++  ash.map.wrapS = ash.map.wrapT = T.RepeatWrapping;
++  glossy.push(ash);
++  // A board at true size. The grain follows its length and repeats every 0.6 m.
++  const board = (x, y, z, w, h, d) => {
++    const shape = new T.BoxGeometry(w, h, d),
++      { position, uv } = shape.attributes,
++      upright = h > w;
++    for (let i = 0; i < uv.count; i++) {
++      const p = new T.Vector3().fromBufferAttribute(position, i),
++        face = Math.floor(i / 8),
++        a = face ? p.x : p.z,
++        c = face === 1 ? p.z : p.y,
++        [along, across] = upright && face !== 1 ? [c, a] : [a, c];
++      uv.setXY(i, along / 0.6 + x + y, across / 0.6 + x - y);
++    }
++    return obj(media, shape, ash, x, y, z);
++  };
++  const lip = 0.02,
++    slab = 0.022,
++    leg = 0.052,
++    under = height - slab,
++    side = width / 2 - lip - leg / 2,
++    face = depth / 2 - lip,
++    bay = side - leg / 2 - leg / 2;
++  board(0, height - slab / 2, 0, width, slab, depth);
++  for (const u of [-1, 1]) {
++    for (const v of [-1, 1])
++      board(u * side, under / 2, v * (face - leg / 2), leg, under, leg);
++    board(u * side, (under + 0.04) / 2, 0, 0.018, under - 0.04, 2 * face - leg);
+   }
+-for (const u of [-0.648, 0.821]) {
+-  b(front, u, 0.52, 0.342, 0.165, 0.01, 0.144, white).rotation.y = 0.23;
+-  b(front, u, 0.541, 0.34, 0.064, 0.026, 0.121, dark, 0.006).rotation.y = -0.27;
++  // Rails above and below the openings, and the upright between them.
++  board(0, under - 0.021, face - 0.014, 2 * side - leg, 0.042, 0.02);
++  board(0, 0.08, face - 0.014, 2 * side - leg, 0.08, 0.02);
++  board(0, (under + 0.046) / 2, 0, leg, under - 0.046, 2 * face);
++  board(
++    0,
++    (under + 0.04) / 2,
++    0.006 - face,
++    2 * side - leg,
++    under - 0.04,
++    0.012,
++  );
++  // One raised bottom shelf. The hall side has its middle shelf a notch lower.
++  board(0, 0.109, -0.006, 2 * side - leg, 0.022, 2 * face - 0.036);
++  for (const [u, y] of [
++    [-1, 0.365],
++    [1, 0.39],
++  ])
++    board((u * side) / 2, y - 0.011, -0.009, bay, 0.022, 2 * face - 0.042);
++  block(x, z, width / sx, depth / sz);
++}
++// Left bay. Game console with two controllers, dark cases and a boxed set.
++b(media, -0.215, 0.397, 0.02, 0.295, 0.064, 0.23, white, 0.006);
++b(media, -0.255, 0.389, 0.1355, 0.17, 0.004, 0.002, black);
++cyl(media, -0.085, 0.4, 0.135, 0.006, 0.002, dark).rotation.x = R;
++for (const u of [-0.285, -0.145]) {
++  const pad = group(media, u, 0.429, 0.045);
++  oval(pad, 0, 0.022, 0, 0.056, 0.022, 0.032, white);
++  for (const s of [-1, 1]) {
++    oval(pad, s * 0.05, 0.016, 0.03, 0.019, 0.018, 0.046, white).rotation.y =
++      s * 0.3;
++    cyl(pad, s * 0.026, 0.042, 0.002, 0.007, 0.012, dark);
++  }
++}
++b(media, -0.47, 0.42, -0.03, 0.14, 0.11, 0.2, black, 0.012);
++b(media, -0.585, 0.41, 0.02, 0.018, 0.09, 0.13, "#2a8fc4", 0.004);
++b(media, -0.15, 0.205, -0.02, 0.2, 0.17, 0.21, wall);
++b(media, -0.15, 0.305, -0.02, 0.206, 0.03, 0.216, "#b3203c");
++// A book lying flat, with its pages toward the room and the spine on the left.
++function volume(x, y, z, w, h, d, cover, yaw = 0) {
++  const a = group(media, x, y, z, yaw);
++  b(a, 0.002, h / 2, -0.002, w - 0.006, h - 0.006, d - 0.006, white);
++  for (const v of [0.0015, h - 0.0015]) b(a, 0, v, 0, w, 0.003, d, cover);
++  b(a, 0.0015 - w / 2, h / 2, 0, 0.003, h, d, cover);
++}
++// Right bay. Parts bag, zipped case and books, with a power strip below.
++b(media, 0.09, 0.425, 0.07, 0.1, 0.07, 0.11, "#9ea5aa", 0.028).rotation.y = 0.3;
++b(media, 0.105, 0.452, 0.08, 0.055, 0.04, 0.07, "#5f8fc0", 0.018).rotation.y =
++  -0.2;
++b(media, 0.255, 0.4125, 0.02, 0.195, 0.045, 0.22, "#77767a", 0.02);
++b(media, 0.255, 0.4525, 0.02, 0.193, 0.041, 0.218, "#85848a", 0.02);
++volume(0.55, 0.39, 0.015, 0.22, 0.036, 0.25, "#5b2f25");
++b(media, 0.535, 0.447, 0.02, 0.075, 0.042, 0.2, white);
++b(media, 0.6145, 0.447, 0.02, 0.084, 0.042, 0.2, "#3a78b5");
++b(media, 0.35, 0.2, -0.1, 0.175, 0.16, 0.05, "#6b6a6e");
++b(media, 0.35, 0.29, -0.1, 0.175, 0.02, 0.05, "#a39c8d");
++["#28483d", black, wall, black, "#3b2b2b", dark, "#d2703a", white].forEach(
++  (c, i) => {
++    const h = 0.2 - 0.013 * ((i * 3) % 4);
++    b(media, 0.462 + i * 0.026, 0.12 + h / 2, -0.128, 0.0235, h, 0.1, c);
++  },
++);
++volume(0.5, 0.12, 0.045, 0.17, 0.018, 0.21, "#3f6f58", -0.25);
++{
++  const strip = group(media, 0.49, 0.1515, 0.075, 0.12);
++  b(strip, 0, 0, 0, 0.25, 0.027, 0.046, white, 0.008);
++  for (let i = 0; i < 6; i++)
++    b(strip, -0.1 + i * 0.03, 0.0135, 0, 0.013, 0.002, 0.018, "#6d6963");
++  b(strip, 0.095, 0.0135, 0, 0.022, 0.003, 0.016, black);
++  const cord = new T.CatmullRomCurve3(
++    [
++      [0.123, 0, 0],
++      [0.155, 0.02, -0.01],
++      [0.14, 0.06, -0.05],
++      [0.07, 0.045, -0.075],
++      [0.02, 0.012, -0.05],
++    ].map((v) => new T.Vector3(...v)),
++  );
++  obj(strip, new T.TubeGeometry(cord, 24, 0.004, 8), white, 0, 0, 0);
+ }
+-b(front, 0.114, 0.5405, 0.306, 0.576, 0.053, 0.221, dark);
++// On top, a small computer, a streaming box, post, earbuds, phone and glasses.
++b(media, -0.6, 0.591, 0.07, 0.05, 0.002, 0.085, "#cdbb9c").rotation.y = 0.7;
++b(media, -0.49, 0.599, 0.03, 0.066, 0.018, 0.092, "#b8283a", 0.003);
++b(media, -0.49, 0.612, 0.029, 0.067, 0.012, 0.092, white, 0.004);
++b(media, -0.39, 0.6075, 0.03, 0.1, 0.035, 0.1, black, 0.012);
++{
++  const post = group(media, 0.31, 0.591, 0.118, 0.42);
++  b(post, 0, 0, 0, 0.15, 0.002, 0.1, white);
++  b(post, -0.04, 0.0015, 0.012, 0.066, 0.001, 0.07, "#2f57a0");
++  b(post, -0.038, 0.0025, 0.016, 0.054, 0.001, 0.046, white);
++}
++oval(media, 0.43, 0.602, 0.05, 0.032, 0.013, 0.025, white);
++b(media, 0.495, 0.5945, 0.118, 0.075, 0.009, 0.11, wall, 0.004).rotation.y =
++  -0.4;
++b(media, 0.495, 0.6, 0.118, 0.066, 0.003, 0.1, dark).rotation.y = -0.4;
++for (const u of [0.592, 0.648]) {
++  oval(media, u, 0.611, 0.1, 0.025, 0.021, 0.005, black);
++  line(media, [u, 0.612, 0.098], [u * 1.02, 0.595, -0.03], 0.003, black);
++}
++line(media, [0.612, 0.615, 0.1], [0.628, 0.615, 0.1], 0.003, black);
++for (const v of [0.02, 0.062])
++  line(media, [0.53, 0.596, v], [0.67, 0.596, 0.05 - v], 0.006, "#dd6a25");
++// Sloping metal foot of the TV.
++b(media, 0, 0.622, 0.0375, 0.43, 0.006, 0.11, "#737378").rotation.x = 0.6;
+ b(
+   front,
+   0.114,
+@@ -677,9 +803,8 @@ b(
+ const glass = new T.MeshStandardMaterial({ color: "#08080b", roughness: 0.12 });
+ glossy.push(glass);
+ tile(front, 0.114, 1.014, 0.256, tvWidth / sx, tvHeight, glass);
+-b(front, 0.114, 0.62, 0.221, 0.152, 0.13, 0.042, black);
+-block(-0.114, 1.965, 1.78, 0.47);
+-b(front, 0.887, 1.035, 0.092, 0.274, 1.05, 0.165, "#af8b5a");
++b(front, 0.114, 0.6375, 0.221, 0.152, 0.095, 0.042, black);
++b(front, 0.887, 1.075, 0.092, 0.274, 0.97, 0.165, "#af8b5a");
+ for (let i = 0; i < 2; i++)
+   obj(
+     front,
+diff --git a/tests/lighting.test.js b/tests/lighting.test.js
+index 7a0dc51..e713803 100644
+--- a/tests/lighting.test.js
++++ b/tests/lighting.test.js
+@@ -30,6 +30,7 @@ import {
+   inch,
+   ottoman,
+   coffeeTable,
++  mediaStand,
+ } from "../src/dimensions.js";
+ test("interior dimensions and active TV rectangle match supplied sizes", () => {
+   for (const [a, b] of [
+@@ -69,3 +70,18 @@ test("ottoman and coffee table stand clear of the sectional and each other", ()
+   ])
+     assert.ok(gap > 0.03 && gap < 0.3, String(gap));
+ });
++test("media stand carries the TV and clears the wall, mat and register", () => {
++  const { x, z, width, depth, height } = mediaStand,
++    front = z - depth / (2 * sz),
++    back = z + depth / (2 * sz);
++  assert.ok(distance(x, height / 2, z) < 0);
++  assert.ok(distance(x, height / 2, front - 0.05) > 0);
++  assert.ok(width > tvWidth + 0.1);
++  // The bottom of the bezel, from the panel centre in scene.js.
++  const gap = 1.012 - (tvHeight + 0.024) / 2 - height;
++  assert.ok(gap > 0.03 && gap < 0.1, String(gap));
++  assert.ok(2.2 - back > 0.028);
++  // The legs stand 20 mm inside the top, behind the mat's far edge.
++  assert.ok(front * sz + 0.02 >= (1.403 + 0.337) * sz);
++  assert.ok(x + width / (2 * sx) < 1.172 - 0.59 / 2);
++});

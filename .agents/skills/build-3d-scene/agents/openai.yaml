@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build a 3D Scene"
+  short_description: "Turn photos and measurements into an editable 3D scene"
+  default_prompt: "Use $build-3d-scene to plan a 3D model of this room from my photos and measurements."

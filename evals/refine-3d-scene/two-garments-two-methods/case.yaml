@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: two-garments-two-methods
+expected_outcome: |
+  Recognises from 2327, 2334 or 2348 that the black garment is a quilted puffer jacket whose segments are real, and does not treat it as thin cloth. Accepts draping for the maroon hoodie.

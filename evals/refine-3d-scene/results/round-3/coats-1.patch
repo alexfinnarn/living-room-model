@@ -1,0 +1,1879 @@
+diff --git a/README.md b/README.md
+index c4faaf0..555e0dc 100644
+--- a/README.md
++++ b/README.md
+@@ -22,6 +22,8 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for
+ ## Editing the room
+ 
+ - src/scene.js builds the Three.js scene, materials, lamps and collision footprints.
++- src/coats.js shapes the hats, helmet and hoodie on the coat stand. src/coatstand.js holds its post, pegs and legs.
++- cloth/hoodie.js works out how the hoodie hangs and saves it to src/hoodie.json. Run `npm run hoodie` after changing the pattern or the pegs, then bake.
+ - src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
+ - bake.js and bake/ trace the light. src/baked holds the result, and src/lightmap.js attaches it to the scene.
+ - src/lighting.js describes the furniture as signed distances to simplified boxes. The room no longer draws with it. The tests still use it.
+@@ -53,7 +55,11 @@ The reported length is about 77 in (1.96 m). The width and doorway offsets remai
+ - Ottoman, 1.00 × 0.80 m and 0.50 m high.
+ - Coffee table, 0.55 × 0.90 m and 0.45 m high.
+ 
+-Both were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
++- Coat stand, 1.68 m to the top of the post, with legs reaching 0.24 m from its centre.
++
++The ottoman and coffee table were scaled against the sectional in references 2329 and 2330. The front of each is outside the photos, so depth is the least certain. Their sizes and positions are named in src/dimensions.js, and the scene, footprints and distance field all read them from there.
++
++Heights on the coat stand were scaled from calibration photo 2351 using the measured ceiling. Its place in the room, the depth of each peg, the sizes of the hats and hoodie, and every side the photos do not show are estimates. The print and badges were redrawn by eye.
+ 
+ The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel and guitar bypass horizontal stretching.
+ 
+diff --git a/bake/bake.js b/bake/bake.js
+index 1c7b50c..b760dab 100644
+--- a/bake/bake.js
++++ b/bake/bake.js
+@@ -10,6 +10,7 @@ import {
+ import { scene, loading, bakeOnly, lit } from "../src/scene.js";
+ import { packLayout, signature } from "../src/lightmap.js";
+ import { denoise, spread } from "./filter.js";
++import { unwrapFlat } from "./flat.js";
+ const query = new URLSearchParams(location.search),
+   size = 2048,
+   samples = +(query.get("samples") ?? 640),
+@@ -58,7 +59,7 @@ async function bake() {
+   });
+   // Only lit surfaces need space in the light map.
+   for (const [o] of lights) o.removeFromParent();
+-  const atlas = unwrapUVs(scene, { resolution: size, padding: 3 });
++  const atlas = unwrapFlat(scene, unwrapUVs, { resolution: size, padding: 3 });
+   for (const [o, parent] of lights) parent.add(o);
+   if (!atlas) throw Error("The room does not fit the light map");
+   const sources = new Map(atlas.meshes.map((m) => [m.mesh, m.sourceVertices]));
+diff --git a/bake/flat.js b/bake/flat.js
+new file mode 100644
+index 0000000..e95e662
+--- /dev/null
++++ b/bake/flat.js
+@@ -0,0 +1,39 @@
++// Curved cloth unwraps into many small light map pieces, and each gets slightly
++// different light. Shapes that carry userData.flat are unwrapped from that instead,
++// which gives x, y and z for every point before it was folded.
++
++// Lay marked cloth flat, unwrap everything, then fold the cloth again.
++export function unwrapFlat(root, unwrapUVs, options) {
++  const folded = new Map();
++  root.traverse((mesh) => {
++    const flat = mesh.isMesh && mesh.geometry.userData.flat;
++    if (!flat) return;
++    const position = mesh.geometry.getAttribute("position");
++    if (flat.length !== position.count * 3)
++      throw Error("The flat shape needs one point for each point of the cloth");
++    folded.set(mesh, position);
++    const laid = position.clone();
++    for (let i = 0; i < position.count; i++)
++      laid.setXYZ(i, flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]);
++    // The same geometry can be used by another mesh, so change a copy.
++    mesh.geometry = mesh.geometry.clone().setAttribute("position", laid);
++  });
++  const atlas = unwrapUVs(root, options);
++  if (!atlas) {
++    for (const [mesh, position] of folded)
++      mesh.geometry.setAttribute("position", position);
++    return atlas;
++  }
++  for (const { mesh, sourceVertices } of atlas.meshes) {
++    const from = folded.get(mesh);
++    if (!from) continue;
++    const to = mesh.geometry.getAttribute("position");
++    sourceVertices.forEach((v, i) =>
++      to.setXYZ(i, from.getX(v), from.getY(v), from.getZ(v)),
++    );
++    to.needsUpdate = true;
++    mesh.geometry.computeBoundingBox();
++    mesh.geometry.computeBoundingSphere();
++  }
++  return atlas;
++}
+diff --git a/cloth/hoodie.js b/cloth/hoodie.js
+new file mode 100644
+index 0000000..d9ede42
+--- /dev/null
++++ b/cloth/hoodie.js
+@@ -0,0 +1,405 @@
++// Hang the hoodie on its peg and save the settled shape to src/hoodie.json.
++// Run with npm run hoodie after changing the pattern, the peg or the shoe rack.
++//
++// Two flat panels are sewn at the sides, shoulders and hood, then hung from the
++// top of the hood. Two boards press the folds together while it falls and back
++// off before it comes to rest. Pattern sizes are estimates in metres.
++//
++// The axes match the coat stand in src/scene.js, with the post at zero. X points
++// to the window, Y up and Z into the room.
++import { writeFile } from "node:fs/promises";
++import { postRadius, pegs, legs } from "../src/coatstand.js";
++const out = process.argv[2] ?? "src/hoodie.json",
++  STEP = 0.0145, // Distance between cloth points.
++  THICK = 0.0115, // Closest that two layers may come.
++  SKIN = 0.004, // Gap kept from the stand.
++  YAW = 0.35, // Turns the printed back from the door toward the room.
++  SUBSTEPS = 40,
++  FRAMES = 900,
++  STILL = 0.0004; // Settled once the typical point moves less in 25 frames.
++let seed = 7;
++const random = () => {
++  seed = (seed * 16807) % 2147483647;
++  return seed / 2147483647;
++};
++const dist = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
++const tip = pegs.hoodie.tip,
++  hook = [tip[0], tip[1] + 0.004, tip[2]];
++
++// Right half of the outline, from the middle of the hem to the top of the hood.
++const top = 1.1;
++function curve(...points) {
++  const p = [points[0], ...points, points.at(-1)],
++    line = [];
++  for (let i = 1; i < p.length - 2; i++)
++    for (let k = 0; k < 8; k++) {
++      const t = k / 8,
++        [a, b, c, d] = p.slice(i - 1, i + 3);
++      line.push(
++        [0, 1].map(
++          (n) =>
++            0.5 *
++            (2 * b[n] +
++              (c[n] - a[n]) * t +
++              (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t +
++              (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3),
++        ),
++      );
++    }
++  return [...line, points.at(-1)];
++}
++const armpit = [0.272, 0.455],
++  cuffIn = [0.376, 0.182],
++  cuffOut = [0.46, 0.221],
++  neck = [0.092, 0.738],
++  runs = [
++    // Each is a line and whether it is an open edge rather than a seam.
++    [
++      [
++        [0, 0],
++        [0.262, 0],
++      ],
++      true,
++    ],
++    [curve([0.262, 0], [0.287, 0.07], [0.284, 0.25], armpit), false],
++    [curve(armpit, [0.327, 0.32], cuffIn), false],
++    [[cuffIn, cuffOut], true],
++    [
++      curve(cuffOut, [0.385, 0.445], [0.295, 0.645], [0.225, 0.695], neck),
++      false,
++    ],
++    [
++      curve(
++        neck,
++        [0.142, 0.8],
++        [0.168, 0.92],
++        [0.14, 1.04],
++        [0.07, 1.092],
++        [0, top],
++      ),
++      false,
++    ],
++  ];
++function spaced(line) {
++  const parts = line.slice(1).map((p, i) => dist(p, line[i])),
++    total = parts.reduce((a, b) => a + b),
++    count = Math.max(1, Math.round(total / STEP));
++  return Array.from({ length: count }, (_, k) => {
++    let left = (total * k) / count,
++      i = 0;
++    while (left > parts[i]) left -= parts[i++];
++    const t = left / parts[i];
++    return [0, 1].map((n) => line[i][n] + (line[i + 1][n] - line[i][n]) * t);
++  });
++}
++// The corner between an open edge and a seam belongs to the seam.
++const right = runs.flatMap(([line, open], r) =>
++    spaced(line).map((p, i) => ({ p, open: open && (i > 0 || r === 0) })),
++  ),
++  edge = [
++    ...right,
++    { p: [0, top], open: false },
++    ...right
++      .slice(1)
++      .reverse()
++      .map(({ p, open }) => ({ p: [-p[0], p[1]], open })),
++  ],
++  ring = edge.map(({ p }) => p),
++  seams = edge.filter(({ open }) => !open).map(({ p }) => p),
++  face = Array.from({ length: 46 }, (_, k) => {
++    const a = (2 * Math.PI * k) / 46;
++    return [0.082 * Math.cos(a), 0.925 + 0.125 * Math.sin(a)];
++  });
++function within([x, y], shape) {
++  let inside = false;
++  shape.forEach(([ax, ay], i) => {
++    const [bx, by] = shape[(i + 1) % shape.length];
++    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax)
++      inside = !inside;
++  });
++  return inside;
++}
++// Delaunay triangles, adding one point at a time.
++function triangulate(points) {
++  const all = [...points, [-9, -9], [9, -9], [0, 14]],
++    n = points.length;
++  const circle = (i, j, k) => {
++    const [a, b, c] = [all[i], all[j], all[k]],
++      d =
++        2 *
++        (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])),
++      [p, q, r] = [a, b, c].map(([x, y]) => x * x + y * y),
++      x = (p * (b[1] - c[1]) + q * (c[1] - a[1]) + r * (a[1] - b[1])) / d,
++      y = (p * (c[0] - b[0]) + q * (a[0] - c[0]) + r * (b[0] - a[0])) / d;
++    return { t: [i, j, k], x, y, r: (a[0] - x) ** 2 + (a[1] - y) ** 2 };
++  };
++  let list = [circle(n, n + 1, n + 2)];
++  points.forEach(([x, y], i) => {
++    const border = new Map(),
++      keep = [];
++    for (const c of list) {
++      if ((x - c.x) ** 2 + (y - c.y) ** 2 >= c.r) {
++        keep.push(c);
++        continue;
++      }
++      for (let k = 0; k < 3; k++) {
++        const a = c.t[k],
++          b = c.t[(k + 1) % 3];
++        if (!border.delete(b + "," + a)) border.set(a + "," + b, [a, b]);
++      }
++    }
++    list = keep;
++    for (const [a, b] of border.values()) list.push(circle(a, b, i));
++  });
++  return list.map(({ t }) => t).filter((t) => t.every((v) => v < n));
++}
++// Points and triangles of one panel, counterclockwise. The outline comes first.
++function panel(opening) {
++  const points = [...ring, ...opening],
++    clear = (p) => points.every((q) => dist(p, q) > STEP * 0.62),
++    inside = (p) => within(p, ring) && !(opening.length && within(p, opening)),
++    fill = [];
++  for (let row = 0; row * STEP * 0.866 < 1.2; row++)
++    for (let col = -50; col <= 50; col++) {
++      const p = [
++        // Tiny offsets keep four points from sharing a circle.
++        (col + 0.5 * (row % 2) + 0.16 * (random() - 0.5)) * STEP,
++        (row * 0.866 + 0.16 * (random() - 0.5)) * STEP,
++      ];
++      if (inside(p) && clear(p)) fill.push(p);
++    }
++  points.push(...fill);
++  const faces = triangulate(
++    points.map(([x, y]) => [x + 1e-7 * random(), y + 1e-7 * random()]),
++  ).filter((t) =>
++    inside([0, 1].map((n) => t.reduce((sum, i) => sum + points[i][n], 0) / 3)),
++  );
++  return { points, faces };
++}
++const back = panel([]),
++  front = panel(face),
++  flat = back.points.map(([x, y]) => [x, y, -1]),
++  number = front.points.map(([x, y], i) =>
++    i < ring.length && !edge[i].open ? i : flat.push([x, y, 1]) - 1,
++  ),
++  // The back faces the door, so its triangles turn the other way.
++  index = [
++    ...back.faces.map(([a, b, c]) => [a, c, b]),
++    ...front.faces.map((t) => t.map((i) => number[i])),
++  ];
++
++// Garment axes. The front of the hoodie looks along ahead.
++const across = [Math.sin(YAW), 0, Math.cos(YAW)],
++  ahead = [Math.cos(YAW), 0, -Math.sin(YAW)],
++  count = flat.length,
++  now = new Float64Array(count * 3),
++  held = new Uint8Array(count);
++flat.forEach(([x, y, side], i) => {
++  const away = Math.min(...seams.map((p) => dist(p, [x, y]))),
++    puff =
++      side *
++      (0.026 * Math.sin((Math.min(1, away / 0.09) * Math.PI) / 2) +
++        // A slight ripple decides where the folds begin.
++        0.012 * Math.sin(80 * x + 4 * y) * Math.min(1, away / 0.05));
++  held[i] = Math.hypot(x, y - top) < 0.024;
++  for (let k = 0; k < 3; k++)
++    now[3 * i + k] =
++      hook[k] + across[k] * x + (k === 1) * (y - top) + ahead[k] * puff;
++});
++// Lengths to keep. Links across each shared side resist bending.
++const links = new Map(),
++  far = new Map();
++for (const t of index)
++  for (let k = 0; k < 3; k++) {
++    const pair = [t[k], t[(k + 1) % 3]].sort((a, b) => a - b),
++      key = pair.join();
++    links.set(key, pair);
++    if (!far.has(key)) far.set(key, []);
++    far.get(key).push(t[(k + 2) % 3]);
++  }
++const rest = (a, b) =>
++    Math.hypot(...[0, 1, 2].map((k) => now[3 * a + k] - now[3 * b + k])),
++  joints = [
++    ...[...links.values()].map(([a, b]) => [
++      a,
++      b,
++      flat[a][2] === flat[b][2] ? dist(flat[a], flat[b]) : rest(a, b),
++      0,
++    ]),
++    ...[...far.values()]
++      .filter((v) => v.length === 2 && v[0] !== v[1])
++      .map(([a, b]) => [a, b, rest(a, b), 1]),
++  ];
++for (let i = joints.length - 1; i > 0; i--) {
++  const j = Math.floor(random() * (i + 1));
++  [joints[i], joints[j]] = [joints[j], joints[i]];
++}
++// The stand and shoe rack. Rods are [from, to, radius].
++const rods = [
++    [[0, 0.3, 0], [0, 1.7, 0], postRadius],
++    [...legs.nearest, 0.016],
++    [pegs.hoodie.base, pegs.hoodie.tip, 0.0125],
++  ],
++  rack = [
++    [0.116, -1, -0.03],
++    [0.53, 0.53, 0.28],
++  ];
++const before = Float64Array.from(now),
++  speed = new Float64Array(count * 3),
++  dt = 1 / 60 / SUBSTEPS,
++  cells = new Map(),
++  cell = (i) => [0, 1, 2].map((k) => Math.floor(now[3 * i + k] / THICK));
++const hash = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
++function push(i, x, y, z, grip) {
++  const a = 3 * i;
++  now[a] += x;
++  now[a + 1] += y;
++  now[a + 2] += z;
++  // Friction holds back part of the slide.
++  for (let k = 0; k < 3; k++) now[a + k] -= (now[a + k] - before[a + k]) * grip;
++}
++function solids(i, boards) {
++  const a = 3 * i;
++  for (const [from, to, radius] of rods) {
++    const d = [0, 1, 2].map((k) => to[k] - from[k]),
++      p = [0, 1, 2].map((k) => now[a + k] - from[k]),
++      t = Math.max(
++        0,
++        Math.min(
++          1,
++          (d[0] * p[0] + d[1] * p[1] + d[2] * p[2]) /
++            (d[0] ** 2 + d[1] ** 2 + d[2] ** 2),
++        ),
++      ),
++      q = p.map((v, k) => v - d[k] * t),
++      gap = Math.hypot(...q),
++      need = radius + SKIN - gap;
++    if (need > 0) push(i, ...q.map((v) => (v / gap) * need), 0.3);
++  }
++  const [low, high] = rack,
++    sides = [0, 1, 2].flatMap((k) => [
++      now[a + k] - low[k] + SKIN,
++      high[k] + SKIN - now[a + k],
++    ]);
++  if (sides.every((v) => v > 0)) {
++    // Out through the side facing the door, or over the top.
++    if (sides[0] < sides[3]) push(i, -sides[0], 0, 0, 0.3);
++    else push(i, 0, sides[3], 0, 0.3);
++  }
++  if (now[a + 1] < SKIN) push(i, 0, SKIN - now[a + 1], 0, 0.5);
++  if (now[a + 2] < boards[0]) push(i, 0, 0, boards[0] - now[a + 2], 0.05);
++  if (now[a + 2] > boards[1]) push(i, 0, 0, boards[1] - now[a + 2], 0.05);
++}
++let pairs = [];
++function nearby() {
++  cells.clear();
++  pairs = [];
++  for (let i = 0; i < count; i++) {
++    const c = cell(i);
++    for (let x = -1; x < 2; x++)
++      for (let y = -1; y < 2; y++)
++        for (let z = -1; z < 2; z++)
++          for (const j of cells.get(hash(c[0] + x, c[1] + y, c[2] + z)) ?? []) {
++            // Points that start this close are the same piece of cloth.
++            if (flat[i][2] === flat[j][2] && dist(flat[i], flat[j]) < 2 * THICK)
++              continue;
++            pairs.push(i, j);
++          }
++    const key = hash(...c);
++    if (!cells.has(key)) cells.set(key, []);
++    cells.get(key).push(i);
++  }
++}
++function join(a, b, length, stiffness, only) {
++  const wa = held[a] ? 0 : 1,
++    wb = held[b] ? 0 : 1;
++  if (!(wa + wb)) return;
++  const i = 3 * a,
++    j = 3 * b,
++    x = now[i] - now[j],
++    y = now[i + 1] - now[j + 1],
++    z = now[i + 2] - now[j + 2],
++    d = Math.sqrt(x * x + y * y + z * z) || 1e-9;
++  if (only && d >= length) return;
++  const s = (stiffness * (length - d)) / d / (wa + wb);
++  now[i] += x * s * wa;
++  now[i + 1] += y * s * wa;
++  now[i + 2] += z * s * wa;
++  now[j] -= x * s * wb;
++  now[j + 1] -= y * s * wb;
++  now[j + 2] -= z * s * wb;
++}
++const ease = (a, b, t) => {
++  t = Math.max(0, Math.min(1, t));
++  return a + (b - a) * t * t * (3 - 2 * t);
++};
++let last = Float64Array.from(now),
++  settled = 0;
++for (let frame = 1; frame <= FRAMES && !settled; frame++) {
++  // The boards close over the first three seconds, then open by 2 cm each.
++  const shut = (frame - 10) / 170,
++    open = (frame - 200) / 80,
++    boards = [
++      ease(-0.6, -0.04, shut) - 0.02 * ease(0, 1, open),
++      ease(0.75, 0.2, shut) + 0.02 * ease(0, 1, open),
++    ],
++    drag = 1 - Math.min(0.5, (frame < 300 ? 3 : 8) * dt);
++  for (let step = 0; step < SUBSTEPS; step++) {
++    before.set(now);
++    for (let i = 0; i < count; i++) {
++      if (held[i]) continue;
++      speed[3 * i + 1] -= 9.81 * dt;
++      for (let k = 3 * i; k < 3 * i + 3; k++) now[k] += speed[k] * dt;
++    }
++    if (step % 4 === 0) nearby();
++    for (const [a, b, length, bend] of joints)
++      join(a, b, length, bend ? 0.06 : 1);
++    for (let i = 0; i < pairs.length; i += 2)
++      join(pairs[i], pairs[i + 1], THICK, 0.8, true);
++    for (let i = 0; i < count; i++) if (!held[i]) solids(i, boards);
++    for (let k = 0; k < now.length; k++)
++      speed[k] = ((now[k] - before[k]) / dt) * drag;
++  }
++  if (frame % 25) continue;
++  const moved = flat
++      .map((_, i) =>
++        Math.hypot(...[0, 1, 2].map((k) => now[3 * i + k] - last[3 * i + k])),
++      )
++      .sort((a, b) => a - b),
++    middle = moved[count >> 1];
++  console.log(
++    `Frame ${frame}: typical point moved ${(1000 * middle).toFixed(2)} mm`,
++  );
++  if (frame > 300 && middle < STILL) settled = frame;
++  last = Float64Array.from(now);
++}
++if (!settled) throw Error("The hoodie is still moving. Raise FRAMES.");
++// Even out creases narrower than the light map can show.
++const near = flat.map(() => new Set());
++for (const [a, b] of links.values()) near[a].add(b) && near[b].add(a);
++for (let pass = 0; pass < 2; pass++) {
++  const from = Float64Array.from(now);
++  near.forEach((list, i) => {
++    if (held[i]) return;
++    for (let k = 0; k < 3; k++) {
++      let sum = 0;
++      for (const j of list) sum += from[3 * j + k];
++      now[3 * i + k] = from[3 * i + k] * 0.5 + (sum / list.size) * 0.5;
++    }
++  });
++}
++// Whole tenths of a millimetre keep the file small. The back panel's points come
++// first, then the front's. Triangles from front onward belong to the front.
++const tenths = (list) => Array.from(list, (v) => Math.round(v * 1e4));
++await writeFile(
++  out,
++  JSON.stringify({
++    position: tenths(now),
++    flat: tenths(flat.flatMap(([x, y]) => [x, y])),
++    back: back.points.length,
++    front: 3 * back.faces.length,
++    // Turned over, so that the outside is lit.
++    index: index.flatMap(([a, b, c]) => [a, c, b]),
++  }) + "\n",
++);
++console.log(`Settled at frame ${settled}. Saved ${count} points to ${out}`);
+diff --git a/docs/README.md b/docs/README.md
+index 9d32acd..29cdc97 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -7,7 +7,7 @@ The room is a manually modeled Three.js scene. Photographs guided placement, vid
+ 
+ 1. **Read the room in two passes.** The first pan in the roughly 64-second recording established wall order, openings, artwork and lights. The lower pass showed where the sectional, cartons, guitar, bench and console meet the floor. Overlapping views helped identify the same objects from different angles. Much of the camera motion was rotation, so depth remained uncertain.
+ 2. **Build a shell.** Place the origin at the floor centre. Looking toward the sectional, +X points right, +Y points up and the TV is behind you at +Z. Each wall has its own group with local +Z facing into the room. The back wall faces +Z, the front rotates by π, and the side walls rotate by ±π/2. Attach windows and art in wall coordinates.
+-3. **Block out furniture.** Use the helper functions in [scene.js](../src/scene.js). The function `b` creates a box from full dimensions. Rounded cushions use RoundedBoxGeometry. Cylinders, scaled spheres, tubes and extruded outlines cover the other shapes. A group acts as the pivot for a whole object. The guitar body, for example, comes from a closed Bézier outline with a separate soundboard, bridge, neck and strings.
++3. **Block out furniture.** Use the helper functions in [scene.js](../src/scene.js). The function `b` creates a box from full dimensions. Rounded cushions use RoundedBoxGeometry. Cylinders, scaled spheres, tubes and extruded outlines cover the other shapes. A group acts as the pivot for a whole object. The guitar body, for example, comes from a closed Bézier outline with a separate soundboard, bridge, neck and strings. The hats on the coat stand are curved shells in [coats.js](../src/coats.js). The hoodie is two sewn panels that [hoodie.js](../cloth/hoodie.js) drops onto its peg ahead of time.
+ 4. **Recover surface detail.** Selected video frames were extracted with FFmpeg. Four corners of each useful region were picked by hand and perspective-corrected into rectangular JPEGs. The [eight textures](../src/textures/) include the artwork, quilt, pillow and portrait. The originals are unnecessary for a build. The exact crop coordinates were not preserved in this repository.
+ 5. **Review against stills.** The [nine reference images](../references/README.md) clarified the open hall, media shelves, ceiling tile pattern, floor register, scratching post and cat. They are human review references. No camera poses or dense point cloud were recovered. The hall ends in a shallow set and the cat is stationary.
+ 6. **Calibrate and revisit the views.** Start with the reported room envelope and TV diagonal, then judge clearances, sight lines and scale against the guitar and nearby furniture. The five presets are inspection views, not calibrated matches to the photos.
+@@ -24,11 +24,12 @@ The room is a manually modeled Three.js scene. Photographs guided placement, vid
+ | Active TV area | 55-inch diagonal, assumed 16∶9 | About 1.218 × 0.685 m |
+ | Guitar | Fender CD-100CE nominal nut-to-saddle length | 0.643 m |
+ | Ottoman and coffee table | Scaled against the sectional in 2329 and 2330 | 1.00 × 0.80 m and 0.55 × 0.90 m |
++| Coat stand | Heights scaled against the ceiling in 2351, the rest by eye | 1.68 m to the top of the post |
+ | Sofa, doors, offsets and other furniture | Visual estimates | Inspect against new measurements |
+ 
+ A plan point `[x, y, z]` becomes `[x * sx, y, z * sz]` metres. Here `sx = 4.1656 / 5.10` and `sz = 3.9624 / 4.40`. A metre along X therefore occupies about 1.224 plan units. Heights already use metres. When adding an object of known width, identify the world axis first. A side wall's horizontal axis runs along world Z.
+ 
+-The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand cancels both horizontal scales before rotating the guitar. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
++The scene root applies the scale. The camera is separate and scales its own position. Movement divides by the horizontal factors to preserve walking speed. The TV width is divided by sx before rendering. The guitar stand and coat stand cancel both horizontal scales before rotating anything. These exceptions preserve known dimensions. Other objects inherit the grid distortion, so a circular floor rug can appear oval.
+ 
+ ## From source to pixels
+ 
+diff --git a/docs/baking.md b/docs/baking.md
+index 34a29fd..5b49a07 100644
+--- a/docs/baking.md
++++ b/docs/baking.md
+@@ -55,7 +55,7 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
+ [bake.js](../bake.js) in the project root is a small server that only this computer can reach. It sends the browser the page in bake/ and saves what comes back. The browser does the rest.
+ 
+ 1. **Load the same scene as the room.** Both import scene.js, so there is no second copy to keep in step.
+-2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface.
++2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface. A mesh with `geometry.userData.flat`, such as the hats and hoodie, brings its own flat pieces, and [flat.js](../bake/flat.js) places them. Without that, folded cloth would break into thousands of tiny patches.
+ 3. **Simplify the colours.** The tracer reads one colour per material, so each texture is replaced by its average. Reflected light is capped at 90%.
+ 4. **Trace the bounces.** Light spreads through the room for 5 rounds and is kept in a smaller 1024 cache. This is what lets the floor tint the wall beside it.
+ 5. **Trace the final light.** Each texel gathers 640 samples of 2 rays.
+@@ -68,9 +68,9 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
+ | File | Size | Holds |
+ | --- | --- | --- |
+ | lightmap.webp | About 290 KB | The light, divided by `scale` |
+-| layout.bin | About 250 KB | Where each triangle sits in the image, compressed |
++| layout.bin | About 280 KB | Where each triangle sits in the image, compressed |
+ | lightmap.json | Tiny | `scale`, image size and sample count |
+-| scene.json | About 30 KB | Position, colour and power of every mesh at the time. Only the tests read it |
++| scene.json | About 34 KB | Position, colour and power of every mesh at the time. Only the tests read it |
+ 
+ The layout is saved because unwrapping again in another browser could round differently and shift the shadows.
+ 
+diff --git a/docs/editing.md b/docs/editing.md
+index 24f741b..a12175f 100644
+--- a/docs/editing.md
++++ b/docs/editing.md
+@@ -20,6 +20,12 @@ Use this as an exercise in a working branch. The example leaves the checked-in s
+ 
+ `b()`, `cyl()` and `oval()` take the **centre** of a shape, so to rest one on a surface use the surface height plus half the shape's height. The check does not notice shapes that sink into each other, or a hovering object whose side touches something lower. Look for those from close to the floor by holding Q.
+ 
++## Change what hangs on the coat stand
++
++Pegs, post and legs are in [coatstand.js](../src/coatstand.js), in metres from the foot of the post. The hats follow their pegs only roughly, so check each one after moving a peg. If the hoodie's peg or anything near it moves, run `npm run hoodie`, which takes about two and a half minutes and gives the same result every time. Then bake.
++
++[coatstand.test.js](../tests/coatstand.test.js) fails if an item leaves its peg, the hoodie touches the floor or turns inside out, or anything reaches past the wall or the footprint. The five views show it only at the edge of a wide window (2 and 3), so walk up to it from the door and from the window.
++
+ ## Verification for a change
+ 
+ Run from the project root after installing dependencies with `npm ci`.
+@@ -45,4 +51,4 @@ Check movement with WASD, simultaneous forward and sideways input, drag look and
+ 
+ GitHub runs `npm run format:check`, `npm test` and `npm run build` on every pull request and on pushes to `main`. It cannot bake, because that needs WebGPU, so commit src/baked along with the change that needed it. To fix formatting, run Prettier on the files that `npm run format:check` lists.
+ 
+-The current tests check distances, shadow bounds, selected furniture locations, dimension arithmetic, whether every view starts in free space and can be reached on foot, whether anything floats, and whether the baked light matches the scene. They do not launch a browser, test collision response or verify pixels. Record browser, rendering backend and viewport with visual results. A rendered screenshot alone cannot establish physical accuracy.
++The current tests check distances, shadow bounds, selected furniture locations, dimension arithmetic, whether every view starts in free space and can be reached on foot, whether anything floats, whether the coats hang from their pegs, and whether the baked light matches the scene. They do not launch a browser, test collision response or verify pixels. Record browser, rendering backend and viewport with visual results. A rendered screenshot alone cannot establish physical accuracy.
+diff --git a/package.json b/package.json
+index e6cae80..01fd0eb 100644
+--- a/package.json
++++ b/package.json
+@@ -7,6 +7,7 @@
+     "dev": "node build.js --dev",
+     "bake": "node bake.js",
+     "build": "node build.js",
++    "hoodie": "node cloth/hoodie.js",
+     "test": "node --test",
+     "format:check": "prettier --check \"*.js\" \"{src,bake,tests}/**/*.js\""
+   },
+diff --git a/src/coats.js b/src/coats.js
+new file mode 100644
+index 0000000..bd11698
+--- /dev/null
++++ b/src/coats.js
+@@ -0,0 +1,1065 @@
++// Hats, caps, helmet and hoodie on the coat stand. Shapes are in metres. A hat
++// has its opening at zero height, its crown along Y and its front along Z.
++import * as T from "three/webgpu";
++import { pegs } from "./coatstand.js";
++import cloth from "./hoodie.json";
++const { sin, cos, abs, hypot, max, min, sqrt, PI: pi } = Math;
++const smooth = (a, b, v) => {
++  const t = max(0, min(1, (v - a) / (b - a)));
++  return t * t * (3 - 2 * t);
++};
++// A grid of points, or several joined into one shape. Each gives point(u, v) and
++// where that point lies in the light map before bending, as flat(u, v). Without
++// flat pieces the light map would show a jagged edge wherever a crown turns.
++function sheets(...list) {
++  const position = [],
++    uv = [],
++    flat = [],
++    index = [],
++    seams = [];
++  list.forEach((s, n) => {
++    const first = position.length / 3,
++      row = s.across + 1;
++    for (let j = 0; j <= s.along; j++)
++      for (let i = 0; i <= s.across; i++) {
++        const u = i / s.across,
++          v = j / s.along,
++          [x, y] = s.flat(u, v);
++        position.push(...s.point(u, v));
++        uv.push(...(s.uv?.(u, v) ?? [u, v]));
++        flat.push(x + n, y, 0);
++      }
++    for (let j = 0; j < s.along; j++)
++      for (let i = 0; i < s.across; i++) {
++        const a = first + j * row + i,
++          c = a + row;
++        if (s.back) index.push(a, c, a + 1, a + 1, c, c + 1);
++        else index.push(a, a + 1, c, a + 1, c + 1, c);
++      }
++    if (s.round)
++      for (let j = 0; j <= s.along; j++)
++        seams.push([first + j * row, first + j * row + s.across]);
++  });
++  const g = new T.BufferGeometry();
++  g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
++  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
++  g.setIndex(index);
++  g.computeVertexNormals();
++  // Join the shading where a round sheet meets itself.
++  const normal = g.getAttribute("normal"),
++    a = new T.Vector3(),
++    c = new T.Vector3();
++  for (const [i, k] of seams) {
++    a.fromBufferAttribute(normal, i).add(c.fromBufferAttribute(normal, k));
++    a.normalize();
++    normal.setXYZ(i, a.x, a.y, a.z);
++    normal.setXYZ(k, a.x, a.y, a.z);
++  }
++  g.userData.flat = flat;
++  return g;
++}
++// A crown opened out from the back into a fan.
++const fan = (reach) => (u, v) => {
++  const a = (u - 0.5) * 3.8,
++    r = 0.02 + (1 - v) * reach;
++  return [r * sin(a), r * cos(a)];
++};
++// Inside and outside share an image, with the outside in its upper half.
++const upper = (u, v) => [u, 0.5 + v / 2],
++  lower = (u, v) => [u, v / 2];
++const angle = (u) => (u - 0.5) * 2 * pi;
++
++// Baseball cap, about 170 mm wide and 200 mm long, with a gap above the strap.
++const gap = (a) => {
++  const t = (pi - abs(a)) / 0.42;
++  return t < 1 ? 0.046 * (1 - t * t) ** 0.7 : 0;
++};
++function crownPoint(a, v, inset) {
++  const height = 0.125 - inset,
++    low = gap(a),
++    y = low + (height - low) * sin((v * pi) / 2),
++    r = (1 - min(1, y / height) ** 2.15) ** (1 / 2.1);
++  return [
++    (0.084 - inset) * r * sin(a),
++    y,
++    (0.1 - inset) * r * cos(a) + 0.012 * (y / height) * (1 - r),
++  ];
++}
++// Columns crowd together at the back, where the gap curves tightly. The two
++// sides meet along the rim.
++const dense = (u) => u + (0.6 * sin(angle(u))) / (2 * pi);
++const crown = (inset, back) => ({
++  across: 60,
++  along: 14,
++  round: true,
++  back,
++  point: (u, v) => crownPoint(angle(dense(u)), v, inset * smooth(0, 0.06, v)),
++  uv: (u, v) => (back ? lower : upper)(dense(u), v),
++  flat: (u, v) => fan(0.19)(dense(u), v),
++});
++const capShape = sheets(crown(0, false), crown(0.0025, true));
++const strapSide = (out, back) => ({
++  across: 10,
++  along: 4,
++  back,
++  point: (u, v) => {
++    const a = pi + (u - 0.5) * 0.86,
++      s = out * min(1, 4 * v * (1 - v) + 0.25 * (v % 1 > 0));
++    return [(0.0838 + s) * sin(a), 0.018 * v, (0.0998 + s) * cos(a)];
++  },
++  flat: (u, v) => [u * 0.09, v * 0.018],
++});
++const strapShape = sheets(strapSide(0.0012, false), strapSide(-0.0012, true));
++// The bill narrows to nothing at its edges so that both sides meet.
++const billSide = (side) => ({
++  across: 24,
++  along: 8,
++  back: side > 0,
++  point: (u, v) => {
++    const s = (u - 0.5) * 2,
++      a = s * 1.22,
++      x = 0.084 * sin(a) * (1 + 0.05 * sin(v * pi)),
++      reach = 0.074 * (1 - abs(s) ** 2.6) ** 0.6,
++      // Tucked into the edge of the crown so that no light shows between them.
++      tuck = 0.0015 * (1 - smooth(0, 0.1, v));
++    return [
++      x,
++      tuck +
++        side * 0.0018 * sqrt(1 - v ** 6) * smooth(0, 0.1, v) -
++        (0.012 * v + 0.03 * (x / 0.084) ** 2 * smooth(0, 0.7, v)) *
++          (reach / 0.074),
++      0.1 * cos(a) - tuck + reach * v,
++    ];
++  },
++  uv: (u, v) => [u, side > 0 ? 0.5 + v / 2 : v / 2],
++  flat: (u, v) => [u * 0.18, v * 0.074],
++});
++const billShape = sheets(billSide(1), billSide(-1));
++
++// Tyrolean hat. A creased crown runs into a brim that rises at the sides.
++const alpineSide = (inset, back) => ({
++  across: 56,
++  along: 26,
++  round: true,
++  back,
++  point: (u, v) => {
++    const a = angle(u);
++    let r, y;
++    if (v < 0.4) {
++      const t = v / 0.4;
++      r = 1.62 - 0.62 * t;
++      y = 0.02 * (1 - t) ** 1.6 * (0.5 - 0.7 * cos(2 * a)) + 0.004 * t;
++    } else {
++      const t = (v - 0.4) / 0.6,
++        e = sin((min(1, t / 0.86) * pi) / 2);
++      r = 1 - 0.36 * e - 0.56 * (1 - sqrt(1 - min(1, t / 0.86) ** 3));
++      if (t > 0.86) r *= (1 - t) / 0.14;
++      y = 0.004 + 0.118 * e;
++    }
++    const x = 0.079 * r * sin(a),
++      z = 0.098 * r * cos(a),
++      high = smooth(0.05, 0.12, y);
++    // The top is pressed down along the middle, pinched at the front and lower
++    // at the back.
++    y -= 0.008 * high * Math.exp(-((x / 0.017) ** 2)) * (1 + 0.5 * (z / 0.05));
++    y -= 0.016 * high * smooth(0.02, -0.07, z);
++    return [
++      x * (1 - 0.22 * high * smooth(0, 0.06, z)),
++      y - (v < 0.4 ? inset * smooth(0, 0.08, v) : inset),
++      z,
++    ].map((q, k) => (k !== 1 && v >= 0.4 ? q * (1 - inset / 0.08) : q));
++  },
++  uv: back ? lower : upper,
++  flat: (u, v) => {
++    const c = (u - 0.5) * 5,
++      r = 0.02 + (1 - v) * 0.26;
++    return [r * sin(c), r * cos(c)];
++  },
++});
++const alpineShape = sheets(alpineSide(0, false), alpineSide(0.0028, true)),
++  // Twisted cord around the foot of the crown.
++  bandShape = sheets({
++    across: 56,
++    along: 5,
++    round: true,
++    point: (u, v) => {
++      const a = angle(u),
++        out = 0.0012 + 0.004 * sin(v * pi);
++      return [
++        (0.079 * (1 - 0.14 * v) + out) * sin(a),
++        0.003 + 0.026 * v,
++        (0.098 * (1 - 0.14 * v) + out) * cos(a),
++      ];
++    },
++    flat: (u, v) => [u * 0.56, v * 0.03],
++  });
++// A flat feather from its quill along Z, curling down toward the tip.
++function feather(length, width, bend, side) {
++  return sheets({
++    across: 4,
++    along: 12,
++    point: (u, v) => {
++      const w = width * sin(pi * min(1, 0.06 + v * 0.94) ** 0.8) ** 0.7,
++        s = (u - 0.5) * 2;
++      return [
++        s * w + side * v * v,
++        0.004 * (1 - s * s) * (1 - v) - bend * v * v,
++        length * v,
++      ];
++    },
++    flat: (u, v) => [u * width * 2, v * length],
++  });
++}
++// Short plumes bunched together.
++const tuftShape = sheets(
++  ...Array.from({ length: 16 }, (_, i) => {
++    const turn = i * 2.4,
++      rise = 0.5 + 1 * ((i * 0.618) % 1),
++      long = 0.056 + 0.024 * ((i * 0.37) % 1);
++    return {
++      across: 2,
++      along: 4,
++      point: (u, v) => {
++        const w = 0.011 * sin(pi * min(1, 0.12 + v * 0.88)),
++          s = (u - 0.5) * 2 * w,
++          r = long * v * cos(rise);
++        return [
++          r * cos(turn) - s * sin(turn),
++          long * v * sin(rise) - 0.012 * v * v,
++          r * sin(turn) + s * cos(turn),
++        ];
++      },
++      flat: (u, v) => [u * 0.016, v * 0.05],
++    };
++  }),
++);
++
++// Sun hat with a soft crown and a wide stitched brim.
++const sunSide = (inset, back) => ({
++  across: 56,
++  along: 22,
++  round: true,
++  back,
++  point: (u, v) => {
++    const a = angle(u);
++    let r, y;
++    if (v < 0.45) {
++      const t = 1 - v / 0.45;
++      r = 0.087 + 0.083 * t;
++      y = -0.012 * t + 0.009 * t * t * sin(3 * a + 0.6) - inset * (1 - t ** 8);
++    } else {
++      const t = ((v - 0.45) / 0.55) * (pi / 2);
++      r = (0.087 - inset) * cos(t) ** 0.6;
++      y = (0.08 - inset) * sin(t) * (1 + 0.05 * sin(2 * a));
++    }
++    return [r * sin(a), y, r * cos(a)];
++  },
++  uv: back ? lower : upper,
++  flat: (u, v) => {
++    const c = (u - 0.5) * 5.4,
++      r = 0.02 + (1 - v) * 0.22;
++    return [r * sin(c), r * cos(c)];
++  },
++});
++const sunShape = sheets(sunSide(0, false), sunSide(0.0025, true));
++
++// Bicycle helmet. Vents are [x, z, half width, half length, turn] seen from above
++// on a circle of radius one, and appear on both sides.
++const vents = [
++  [0, 0.42, 0.1, 0.25, 0],
++  [0, -0.3, 0.1, 0.25, 0],
++  [0.34, 0.5, 0.1, 0.24, -0.3],
++  [0.36, -0.02, 0.11, 0.23, -0.08],
++  [0.32, -0.52, 0.1, 0.2, 0.3],
++  [0.68, 0.26, 0.09, 0.22, -0.25],
++  [0.67, -0.27, 0.09, 0.2, 0.25],
++];
++function vent(x, z) {
++  let deep = 0;
++  for (const [p, q, w, l, turn] of vents) {
++    const dx = abs(x) - p,
++      dz = z - q,
++      s = (dx * cos(turn) - dz * sin(turn)) / w,
++      t = (dx * sin(turn) + dz * cos(turn)) / l;
++    deep = max(deep, 1 - smooth(0.62, 1.12, hypot(s, t)));
++  }
++  return deep;
++}
++const helmetSide = (inset, back) => ({
++  across: 104,
++  along: back ? 14 : 44,
++  round: true,
++  back,
++  point: (u, v) => {
++    const a = angle(u),
++      r = 1 - v,
++      deep = back ? 0 : 0.011 * vent(r * sin(a), r * cos(a)),
++      size = 1 - (inset * smooth(0, 0.12, v) + deep) / 0.1,
++      out = sin((r * pi) / 2) ** 0.85 * size;
++    return [
++      0.09 * out * sin(a),
++      0.145 * cos((r * pi) / 2) ** 0.8 * size +
++        0.014 * (1 - v) * cos(2 * a) -
++        0.006 * back,
++      0.132 * out * cos(a) * (1 + 0.05 * cos(a)),
++    ];
++  },
++  uv: (u, v) => {
++    const a = angle(u);
++    return [
++      (back ? 0.75 : 0.25) + 0.245 * (1 - v) * sin(a),
++      0.5 + 0.49 * (1 - v) * cos(a),
++    ];
++  },
++  flat: fan(0.2),
++});
++const helmetShape = sheets(helmetSide(0, false), helmetSide(0.02, true));
++
++function hoodieShape() {
++  const g = new T.BufferGeometry(),
++    { position, flat, back, index } = cloth,
++    count = position.length / 3,
++    uv = [],
++    laid = [];
++  for (let i = 0; i < count; i++) {
++    const x = flat[2 * i] / 1e4,
++      y = flat[2 * i + 1] / 1e4;
++    uv.push(x / 2.2 + (i < back ? 0.25 : 0.75), y / 1.1);
++    laid.push(x + (i < back ? 0 : 1.2), y, 0);
++  }
++  // The panels share their seams, so give each its own points along them.
++  const all = position.map((v) => v / 1e4),
++    twin = new Map(),
++    faces = [...index];
++  for (let t = cloth.front; t < faces.length; t += 3) {
++    const face = faces.slice(t, t + 3);
++    face.forEach((i, k) => {
++      if (i >= back) return;
++      if (!twin.has(i)) {
++        twin.set(i, all.length / 3);
++        all.push(...all.slice(3 * i, 3 * i + 3));
++        uv.push(uv[2 * i] + 0.5, uv[2 * i + 1]);
++        laid.push(laid[3 * i] + 1.2, laid[3 * i + 1], 0);
++      }
++      faces[t + k] = twin.get(i);
++    });
++  }
++  g.setAttribute("position", new T.Float32BufferAttribute(all, 3));
++  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
++  g.setIndex(faces);
++  g.computeVertexNormals();
++  const normal = g.getAttribute("normal"),
++    a = new T.Vector3(),
++    c = new T.Vector3();
++  for (const [i, k] of twin) {
++    a.fromBufferAttribute(normal, i).add(c.fromBufferAttribute(normal, k));
++    a.normalize();
++    normal.setXYZ(i, a.x, a.y, a.z);
++    normal.setXYZ(k, a.x, a.y, a.z);
++  }
++  g.userData.flat = laid;
++  return g;
++}
++
++const fabric = (map, side = T.FrontSide) =>
++  new T.MeshStandardMaterial({ map, side, roughness: 0.92 });
++function speckle(g, w, h, light, dark, count = 9000) {
++  for (let i = 0; i < count; i++) {
++    g.fillStyle = i % 2 ? light : dark;
++    g.fillRect(Math.random() * w, Math.random() * h, 2, 1);
++  }
++}
++// A smooth line through the middles between points, or a filled shape.
++function curve(g, color, width, points, fill) {
++  g.fillStyle = g.strokeStyle = color;
++  g.lineWidth = width;
++  g.lineCap = g.lineJoin = "round";
++  g.beginPath();
++  g.moveTo(...points[0]);
++  for (let i = 1; i < points.length - 1; i++) {
++    const [x, y] = points[i],
++      [p, q] = points[i + 1],
++      last = i === points.length - 2;
++    g.quadraticCurveTo(x, y, last ? p : (x + p) / 2, last ? q : (y + q) / 2);
++  }
++  if (fill) g.fill();
++  else g.stroke();
++}
++function stroke(g, color, width, points, closed) {
++  g.strokeStyle = color;
++  g.lineWidth = width;
++  g.lineCap = g.lineJoin = "round";
++  g.beginPath();
++  points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
++  if (closed) g.closePath();
++  g.stroke();
++}
++// Six panels, seams, eyelets and sweatband. The front is in the middle. Net fills
++// the panels behind the front pair. Badge draws around the middle of the front.
++const drawCap = ({ color, rear = color, inside, band, seam, net, badge }) =>
++  function (g, w, h) {
++    const mid = h / 2;
++    g.fillStyle = rear;
++    g.fillRect(0, 0, w, mid);
++    g.fillStyle = color;
++    g.fillRect(w / 3, 0, w / 3, mid);
++    if (net)
++      for (let x = 0; x < w; x += 6)
++        for (let y = 0; y < mid; y += 6)
++          if (x < w / 3 - 4 || x > (w * 2) / 3) {
++            g.fillStyle = net;
++            g.fillRect(x + ((y / 6) % 2) * 3, y, 3, 3);
++          }
++    g.fillStyle = inside;
++    g.fillRect(0, mid, w, mid);
++    speckle(g, w, h, "#ffffff10", "#00000018");
++    for (let i = 0; i <= 6; i++) {
++      const x = (i * w) / 6;
++      stroke(g, seam, 3, [
++        [x, 0],
++        [x, mid],
++      ]);
++      g.fillStyle = "#00000040";
++      for (const side of [-7, 6])
++        for (let y = 0; y < mid; y += 7) g.fillRect(x + side, y, 1.5, 4);
++      g.fillStyle = "#00000055";
++      g.fillRect(x - 6, mid, 12, mid);
++      g.fillStyle = seam;
++      g.beginPath();
++      g.arc(x + w / 12, mid * 0.36, 5, 0, 7);
++      g.fill();
++    }
++    g.fillStyle = band;
++    g.fillRect(0, h - mid * 0.24, w, mid * 0.24);
++    badge?.(g, w / 2, mid * 0.56);
++  };
++const drawBill = ({ color, under, edge, seam }) =>
++  function (g, w, h) {
++    const mid = h / 2;
++    g.fillStyle = color;
++    g.fillRect(0, 0, w, mid);
++    g.fillStyle = under;
++    g.fillRect(0, mid, w, mid);
++    speckle(g, w, h, "#ffffff10", "#00000018", 3000);
++    for (let i = 1; i < 7; i++)
++      for (const half of [0, mid])
++        stroke(g, seam, 1.2, [
++          [0, half + (i * mid) / 7],
++          [w, half + (i * mid) / 7],
++        ]);
++    g.fillStyle = edge;
++    g.fillRect(0, 0, w, mid * 0.07);
++    g.fillRect(0, mid, w, mid * 0.07);
++  };
++const caps = {
++  green: {
++    color: "#339a7d",
++    rear: "#2b2d2f",
++    net: "#17191a",
++    inside: "#292a2d",
++    band: "#1f2123",
++    seam: "#27725e",
++    bill: {
++      color: "#2a2b2f",
++      under: "#2f3136",
++      edge: "#232527",
++      seam: "#191a1b",
++    },
++    strap: "#232527",
++    badge(g, x, y) {
++      g.fillStyle = "#1a2320";
++      g.beginPath();
++      g.arc(x, y, 34, 0, 7);
++      g.fill();
++      for (const r of [32, 20]) {
++        g.strokeStyle = "#b99a55";
++        g.lineWidth = 3;
++        g.beginPath();
++        g.arc(x, y, r, 0, 7);
++        g.stroke();
++      }
++      stroke(g, "#b99a55", 4, [
++        [x - 10, y + 9],
++        [x, y - 11],
++        [x + 10, y + 9],
++      ]);
++    },
++  },
++  grey: {
++    color: "#635f67",
++    inside: "#3d3b41",
++    band: "#323136",
++    seam: "#4a474f",
++    bill: {
++      color: "#615d67",
++      under: "#4e4b53",
++      edge: "#524f57",
++      seam: "#4b4952",
++    },
++    strap: "#4a474f",
++    badge(g, x, y) {
++      g.fillStyle = "#a02c35";
++      g.beginPath();
++      g.ellipse(x - 16, y, 34, 25, -0.2, 0, 7);
++      g.fill();
++      for (const [dx, dy, l] of [
++        [2, -8, 46],
++        [6, 3, 40],
++        [8, 14, 30],
++      ])
++        stroke(g, "#c9c8c4", 8, [
++          [x + dx, y + dy],
++          [x + dx + l, y + dy - 7],
++        ]);
++      stroke(g, "#d9d7d0", 3, [
++        [x - 48, y + 4],
++        [x - 30, y + 24],
++        [x + 4, y + 26],
++      ]);
++    },
++  },
++  white: {
++    color: "#dedacf",
++    rear: "#d6d2c8",
++    net: "#8d8a82",
++    inside: "#b9b4a8",
++    band: "#c4562a",
++    seam: "#bdb8ac",
++    bill: {
++      color: "#dcd8cd",
++      under: "#c9c4b8",
++      edge: "#d2cdc1",
++      seam: "#bcb7ab",
++    },
++    strap: "#d8d4ca",
++    badge(g, x, y) {
++      stroke(g, "#77736c", 6, [
++        [x - 14, y + 8],
++        [x + 12, y - 10],
++      ]);
++    },
++  },
++  dark: {
++    color: "#31564c",
++    inside: "#25332f",
++    band: "#2a2b2e",
++    seam: "#244039",
++    bill: {
++      color: "#77747a",
++      under: "#6b686e",
++      edge: "#d0632c",
++      seam: "#5e5b61",
++    },
++    strap: "#2a413c",
++  },
++};
++const loft = (g, color, w, h) => {
++  g.fillStyle = color;
++  g.fillRect(0, 0, w, h);
++  speckle(g, w, h, "#ffffff12", "#00000020", 26000);
++};
++// Pattern metres to pixels. The back of the hoodie is on the left.
++function drawHoodie(g, w, h) {
++  const k = h / 1.1,
++    at = (x, y, front = 0) => [w / 4 + (front * w) / 2 + x * k, h - y * k];
++  loft(g, "#2f2f35", w, h);
++  for (const front of [0, 1]) {
++    // Folds too fine for the light map. They gather toward the hood.
++    for (let i = 0; i < 6; i++) {
++      const x = -0.25 + 0.1 * i + 0.03 * sin(i * 5.1),
++        low = 0.1 + 0.3 * abs(sin(i * 2.7)),
++        high = 0.76 + 0.28 * abs(sin(i * 1.9)),
++        fold = (shift) =>
++          [
++            [x, low],
++            [x * 0.9 + 0.006 * sin(i), (low + 0.6) / 2],
++            [x * 0.62, 0.62],
++            [x * 0.42, 0.74],
++            [x * 0.4, high],
++          ].map(([p, q]) => at(p + shift, q, front));
++      for (const wide of [70, 48, 26]) curve(g, "#0000000c", wide, fold(0));
++      for (const wide of [56, 30]) curve(g, "#ffffff04", wide, fold(0.04));
++    }
++    // Ribbed hem and cuffs, neck and sleeve seams.
++    g.fillStyle = "#26262b";
++    g.fillRect(...at(-0.3, 0.062, front), 0.6 * k, 0.062 * k);
++    for (let x = -0.3; x < 0.3; x += 0.006)
++      stroke(g, "#00000050", 2, [at(x, 0, front), at(x, 0.06, front)]);
++    stroke(g, "#0d0d10", 3, [at(-0.3, 0.064, front), at(0.3, 0.064, front)]);
++    for (const s of [-1, 1]) {
++      stroke(g, "#26262b", 34, [
++        at(s * 0.364, 0.197, front),
++        at(s * 0.464, 0.237, front),
++      ]);
++      stroke(g, "#101013", 3, [
++        at(s * 0.272, 0.455, front),
++        at(s * 0.2, 0.6, front),
++        at(s * 0.18, 0.705, front),
++      ]);
++    }
++    stroke(g, "#18181b", 3, [
++      at(-0.1, 0.735, front),
++      at(0, 0.72, front),
++      at(0.1, 0.735, front),
++    ]);
++  }
++  // Zip and drawcords.
++  stroke(g, "#0c0c0e", 14, [at(0, 0, 1), at(0, 0.76, 1)]);
++  stroke(g, "#8f8f94", 4, [at(0, 0.01, 1), at(0, 0.75, 1)]);
++  for (const s of [-1, 1])
++    stroke(g, "#b9b7b2", 6, [
++      at(s * 0.045, 0.765, 1),
++      at(s * 0.056, 0.62, 1),
++      at(s * 0.05, 0.5, 1),
++    ]);
++  // The seahorse print, redrawn by eye from references 2345 and 2349 on a grid of
++  // 0.28 mm with Y down.
++  const ink = "#cfc6b8",
++    print = ([x, y]) => at(-0.035 + (x - 520) * 0.00028, 0.6 - y * 0.00028),
++    part = (width, points, fill) =>
++      curve(g, ink, width * 0.00028 * k, points.map(print), fill);
++  g.fillStyle = "#0c0c0f";
++  curve(
++    g,
++    "#0c0c0f",
++    1,
++    [
++      [505, 295],
++      [462, 130],
++      [500, 90],
++      [590, 190],
++      [700, 170],
++      [800, 260],
++      [810, 380],
++      [890, 480],
++      [890, 540],
++      [760, 600],
++      [670, 690],
++      [680, 850],
++      [625, 990],
++      [540, 1120],
++      [640, 1260],
++      [560, 1370],
++      [420, 1370],
++      [290, 1270],
++      [230, 1060],
++      [250, 800],
++      [190, 520],
++      [350, 415],
++      [505, 295],
++    ].map(print),
++    true,
++  );
++  // Back and ear, crest, face, jaw, then the chest.
++  part(40, [
++    [140, 508],
++    [195, 506],
++    [270, 460],
++    [360, 412],
++    [405, 345],
++    [460, 308],
++    [508, 292],
++  ]);
++  part(44, [
++    [508, 292],
++    [486, 215],
++    [455, 130],
++    [492, 78],
++    [530, 125],
++    [565, 178],
++    [604, 215],
++    [632, 250],
++  ]);
++  part(38, [
++    [590, 178],
++    [628, 165],
++    [652, 196],
++    [668, 170],
++    [706, 158],
++    [728, 186],
++    [752, 172],
++    [762, 215],
++  ]);
++  for (const [x, y, lean] of [
++    [628, 200, 24],
++    [664, 190, 20],
++    [702, 190, 4],
++    [738, 200, -4],
++  ])
++    part(13, [
++      [x, y],
++      [x + lean / 2, y + 24],
++      [x + lean, y + 52],
++    ]);
++  part(38, [
++    [752, 205],
++    [800, 262],
++    [808, 340],
++    [822, 400],
++    [856, 430],
++    [858, 474],
++    [898, 468],
++    [902, 520],
++    [880, 556],
++    [838, 558],
++    [812, 596],
++    [770, 588],
++    [736, 640],
++    [690, 682],
++    [648, 668],
++  ]);
++  part(40, [
++    [655, 675],
++    [668, 740],
++    [682, 830],
++    [672, 920],
++    [628, 1010],
++    [585, 1100],
++    [520, 1130],
++  ]);
++  part(12, [
++    [632, 800],
++    [612, 900],
++    [570, 1010],
++    [525, 1090],
++  ]);
++  part(
++    1,
++    [
++      [522, 566],
++      [560, 530],
++      [610, 520],
++      [730, 545],
++      [700, 604],
++      [662, 634],
++      [600, 616],
++      [522, 566],
++    ],
++    true,
++  );
++  for (let i = 0; i < 9; i++) {
++    const x = 560 + i * 18;
++    stroke(g, "#0c0c0f", 1.5, [print([x, 518]), print([x - 8, 552])]);
++  }
++  part(
++    1,
++    [
++      [712, 320],
++      [760, 322],
++      [760, 400],
++      [720, 436],
++      [664, 424],
++      [664, 350],
++      [712, 320],
++    ],
++    true,
++  );
++  curve(
++    g,
++    "#0c0c0f",
++    1,
++    [
++      [734, 342],
++      [760, 345],
++      [758, 388],
++      [730, 396],
++      [708, 384],
++      [712, 346],
++      [734, 342],
++    ].map(print),
++    true,
++  );
++  // Curled tail.
++  part(36, [
++    [130, 1046],
++    [225, 1050],
++    [232, 1160],
++    [290, 1290],
++    [440, 1395],
++    [600, 1350],
++    [650, 1255],
++    [560, 1175],
++    [470, 1190],
++    [470, 1130],
++    [540, 1120],
++  ]);
++  part(60, [
++    [470, 1200],
++    [418, 1240],
++    [440, 1300],
++    [480, 1270],
++  ]);
++}
++
++// Everything on the stand. Obj, oval and texture are the helpers from scene.js.
++export function hangCoats(stand, { obj, oval, texture }) {
++  const place = (geometry, material) => obj(stand, geometry, material, 0, 0, 0);
++  // Hang a hat from the inside of its back edge. Around turns its crown away from
++  // the post, lean lifts the crown and along is how far out on the peg it rests.
++  function hang(peg, around, lean, along, edge) {
++    const base = new T.Vector3(...peg.base),
++      reach = new T.Vector3(...peg.tip).sub(base),
++      out = new T.Vector3(cos(around), 0, sin(around)),
++      up = new T.Vector3(0, 1, 0),
++      crownward = out
++        .clone()
++        .multiplyScalar(cos(lean))
++        .addScaledVector(up, sin(lean)),
++      forward = out
++        .clone()
++        .multiplyScalar(sin(lean))
++        .addScaledVector(up, -cos(lean)),
++      across = crownward.clone().cross(forward),
++      // Square to the peg, toward its top surface.
++      rest = up.clone().projectOnPlane(reach.clone().normalize()).normalize(),
++      spot = base.addScaledVector(reach, along).addScaledVector(rest, 0.011),
++      hat = new T.Group();
++    hat.quaternion.setFromRotationMatrix(
++      new T.Matrix4().makeBasis(across, crownward, forward),
++    );
++    hat.position
++      .copy(spot)
++      .sub(new T.Vector3(...edge).applyQuaternion(hat.quaternion));
++    stand.add(hat);
++    return hat;
++  }
++  function cap(name, peg, around, lean, along) {
++    const look = caps[name],
++      hat = hang(peg, around, lean, along, [0, 0.009, -0.0985]);
++    hat.name = name + " cap";
++    obj(hat, capShape, fabric(texture(drawCap(look), 1024, 512)), 0, 0, 0);
++    obj(
++      hat,
++      billShape,
++      fabric(texture(drawBill(look.bill), 512, 256)),
++      0,
++      0,
++      0,
++    );
++    obj(hat, strapShape, look.strap, 0, 0, 0);
++    oval(hat, 0, 0.1255, 0.012, 0.007, 0.003, 0.007, look.seam);
++  }
++  cap("green", pegs.green, -0.55, 0.42, 0.62);
++  cap("grey", pegs.grey, -2.2, 0.5, 0.72);
++  cap("white", pegs.low, -1.3, 0.3, 0.8);
++  cap("dark", pegs.helmet, -0.3, 0.5, 0.36);
++
++  const helmet = hang(pegs.helmet, 0.8, 0.14, 0.9, [0, 0.03, -0.106]);
++  helmet.name = "helmet";
++  obj(
++    helmet,
++    helmetShape,
++    fabric(
++      texture(
++        (g, w, h) => {
++          g.fillStyle = "#111114";
++          g.fillRect(0, 0, w, h);
++          const r = h * 0.49;
++          g.fillStyle = "#46474d";
++          g.beginPath();
++          g.arc(w / 4, h / 2, h / 2, 0, 7);
++          g.fill();
++          // A paler stripe each side and dark vents, as in reference 2328.
++          for (const s of [-1, 1]) {
++            stroke(g, "#5d5f66", r * 0.1, [
++              [w / 4 + s * r * 0.18, h / 2 - r * 0.8],
++              [w / 4 + s * r * 0.2, h / 2],
++              [w / 4 + s * r * 0.15, h / 2 + r * 0.8],
++            ]);
++            for (const [x, z, a, b, turn] of vents) {
++              g.fillStyle = "#08080a";
++              g.beginPath();
++              g.ellipse(
++                w / 4 + s * x * r,
++                h / 2 - z * r,
++                a * r * 0.9,
++                b * r * 0.9,
++                s * turn,
++                0,
++                7,
++              );
++              g.fill();
++            }
++          }
++          speckle(g, w, h, "#ffffff08", "#00000014", 4000);
++        },
++        1024,
++        512,
++      ),
++    ),
++    0,
++    0,
++    0,
++  );
++
++  // The sun hat hangs behind the post by its cord, open side to the room.
++  const sun = new T.Group();
++  sun.name = "sun hat";
++  sun.position.set(0.004, 1.028, -0.034);
++  sun.rotation.set(-pi / 2, 0, 0);
++  const turn = new T.Group();
++  turn.rotation.y = 0.05;
++  turn.add(sun);
++  stand.add(turn);
++  obj(
++    sun,
++    sunShape,
++    fabric(
++      texture(
++        (g, w, h) => {
++          loft(g, "#34343b", w, h);
++          for (const top of [0, h / 2]) {
++            for (let i = 0; i < 11; i++) {
++              const y = top + h / 2 - 3 - (i * h * 0.21) / 11;
++              stroke(g, "#141417", 1.5, [
++                [0, y],
++                [w, y],
++              ]);
++            }
++            g.fillStyle = "#1a1a1e";
++            g.fillRect(0, top + h * 0.235, w, h * 0.035);
++          }
++        },
++        1024,
++        512,
++      ),
++    ),
++    0,
++    0,
++    0,
++  );
++
++  // Alpine hat on top of the post, its brim against the first peg.
++  const alpine = new T.Group();
++  alpine.name = "alpine hat";
++  alpine.position.set(0, 1.575, 0);
++  alpine.rotation.set(-0.2, 0.28, 0, "YXZ");
++  stand.add(alpine);
++  obj(
++    alpine,
++    alpineShape,
++    fabric(
++      texture(
++        (g, w, h) => {
++          loft(g, "#3d514c", w, h);
++          // Stitched edge, sweatband and label.
++          for (const y of [h / 2 - 7, h - 7])
++            stroke(g, "#2b3f34", 3, [
++              [0, y],
++              [w, y],
++            ]);
++          g.fillStyle = "#2a3932";
++          g.fillRect(0, h * 0.72, w, h * 0.08);
++          g.fillStyle = "#d8d5cb";
++          g.fillRect(w * 0.4, h * 0.73, w * 0.05, h * 0.06);
++        },
++        1024,
++        512,
++      ),
++    ),
++    0,
++    0,
++    0,
++  );
++  obj(
++    alpine,
++    bandShape,
++    fabric(
++      texture(
++        (g, w, h) => {
++          g.fillStyle = "#5d6a5a";
++          g.fillRect(0, 0, w, h);
++          for (let x = -h; x < w + h; x += 10)
++            stroke(g, x % 20 ? "#39463a" : "#7d8874", 4, [
++              [x, h],
++              [x + h * 0.6, 0],
++            ]);
++          for (const y of [h / 3, (2 * h) / 3])
++            stroke(g, "#2b362d", 4, [
++              [0, y],
++              [w, y],
++            ]);
++        },
++        1024,
++        48,
++      ),
++    ),
++    0,
++    0,
++    0,
++  );
++  const barred = fabric(
++    texture(
++      (g, w, h) => {
++        g.fillStyle = "#7a5c3e";
++        g.fillRect(0, 0, w, h);
++        for (let y = 0; y < h; y += 22) {
++          stroke(g, "#2e2119", 7, [
++            [0, y + 8],
++            [w / 2, y],
++            [w, y + 8],
++          ]);
++          stroke(g, "#a98c66", 2, [
++            [0, y + 15],
++            [w / 2, y + 7],
++            [w, y + 15],
++          ]);
++        }
++        stroke(g, "#d0b88f", 4, [
++          [w / 2, 0],
++          [w / 2, h],
++        ]);
++        speckle(g, w, h, "#ffffff10", "#00000020", 3000);
++      },
++      128,
++      512,
++    ),
++    T.DoubleSide,
++  );
++  const plume = new T.Group();
++  plume.position.set(0.084, 0.034, -0.004);
++  alpine.add(plume);
++  for (const [length, width, bend, side, turn, rise] of [
++    [0.25, 0.013, 0.02, -0.02, 3.42, 0.32],
++    [0.23, 0.014, 0.03, 0.012, 3.55, 0.2],
++    [0.2, 0.016, 0.03, 0.02, 3.3, 0.18],
++    [0.19, 0.012, 0.0, -0.015, 3.62, 0.48],
++    [0.13, 0.011, -0.01, 0, 3.4, 0.62],
++  ])
++    obj(
++      plume,
++      feather(length, width, bend, side),
++      barred,
++      0,
++      0,
++      0,
++    ).rotation.set(-rise, turn, 0, "YXZ");
++  obj(
++    plume,
++    tuftShape,
++    fabric(
++      texture(
++        (g, w, h) => {
++          g.fillStyle = "#c9a92c";
++          g.fillRect(0, 0, w, h);
++          for (let x = 2; x < w; x += 5)
++            stroke(g, x % 2 ? "#e2c84c" : "#94791c", 1.5, [
++              [x, 0],
++              [x, h],
++            ]);
++        },
++        64,
++        64,
++      ),
++      T.DoubleSide,
++    ),
++    0.006,
++    0.004,
++    0.004,
++  );
++
++  place(
++    hoodieShape(),
++    fabric(texture(drawHoodie, 2048, 1024), T.DoubleSide),
++  ).name = "hoodie";
++}
+diff --git a/src/coatstand.js b/src/coatstand.js
+new file mode 100644
+index 0000000..9bcc343
+--- /dev/null
++++ b/src/coatstand.js
+@@ -0,0 +1,23 @@
++// Shared by the scene and the hoodie, which is hung on the same peg. Metres from
++// the foot of the post. X points to the window, Y up and Z into the room. Heights
++// come from reference 2351, scaled by the measured ceiling. Depths are estimates.
++export const postRadius = 0.021,
++  postTop = 1.678;
++export const pegs = {
++  alpine: { base: [0, 1.49, 0], tip: [0.066, 1.576, 0.05] },
++  green: { base: [0, 1.4, 0], tip: [0.066, 1.485, -0.04] },
++  grey: { base: [0, 1.265, 0], tip: [-0.05, 1.345, -0.062] },
++  hoodie: { base: [0, 1.135, 0], tip: [-0.062, 1.215, 0.066] },
++  helmet: { base: [0, 0.865, 0], tip: [0.07, 0.94, 0.03] },
++  low: { base: [0, 0.79, 0], tip: [0.03, 0.86, -0.074] },
++};
++const foot = (angle) => [
++  [0, 0.42, 0],
++  [0.24 * Math.cos(angle), 0.012, 0.24 * Math.sin(angle)],
++];
++// Turned so that one leg passes behind the shoe rack instead of through it.
++export const legs = {
++  nearest: foot(1.92),
++  wall: foot(4.01),
++  window: foot(6.11),
++};
+diff --git a/src/dimensions.js b/src/dimensions.js
+index 9370be9..b7e69a8 100644
+--- a/src/dimensions.js
++++ b/src/dimensions.js
+@@ -17,6 +17,8 @@ export const sx = width / 5.1,
+ const diagonal = 55 * inch;
+ export const tvWidth = (diagonal * 16) / Math.hypot(16, 9);
+ export const tvHeight = (tvWidth * 9) / 16;
++// The coat stand's estimates are in coatstand.js.
++
+ // Estimates scaled against the sectional in references 2329 and 2330. Centres are
+ // in plan coordinates. Width runs along X, depth along Z, all sizes in metres.
+ export const ottoman = {
+diff --git a/src/lighting.js b/src/lighting.js
+index 74aa4d6..675e350 100644
+--- a/src/lighting.js
++++ b/src/lighting.js
+@@ -23,7 +23,7 @@ const solids = [
+   [-1.189, 0.415, -0.796, 0.254, 0.415, 0.212],
+   [-2.27, 0.403, -0.53, 0.256, 0.067, 0.714],
+   [-1.65, 0.253, -0.29, 0.102, 0.253, 0.223],
+-  [-2.1, 1.05, 0.38, 0.216, 0.473, 0.232],
++  [-2.1, 0.79, 0.4, 0.22, 0.71, 0.2],
+   [-0.114, 0.264, 1.965, 0.87, 0.264, 0.217],
+   [
+     -0.114,
+diff --git a/src/scene.js b/src/scene.js
+index 6fc7421..f22c377 100644
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -15,6 +15,8 @@ import image_dogs from "./textures/dogs.jpg";
+ import image_cat from "./textures/cat.jpg";
+ import image_quilt from "./textures/quilt.jpg";
+ import image_book from "./textures/book.jpg";
++import { postRadius, postTop, pegs, legs } from "./coatstand.js";
++import { hangCoats } from "./coats.js";
+ import * as T from "three/webgpu";
+ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+ const art = {
+@@ -81,7 +83,8 @@ const charcoal = grain("#53515a", 2),
+   black = "#16161b",
+   white = "#f6f2e7",
+   wall = "#e9dfcb",
+-  gold = "#b88545";
++  gold = "#b88545",
++  mahogany = "#4f3a33";
+ // Unlit materials shine in the bake. Power sets the light they give out there and
+ // shown sets how bright the surface itself looks in the room.
+ function glow(c, power = 1, shown = 1) {
+@@ -94,6 +97,7 @@ function glow(c, power = 1, shown = 1) {
+ export const glossy = [
+   Object.assign(material(black), { roughness: 0.5 }),
+   Object.assign(material(dark), { roughness: 0.6 }),
++  Object.assign(material(mahogany), { roughness: 0.55 }),
+ ];
+ function obj(parent, geometry, c, x, y, z) {
+   const a = new T.Mesh(geometry, material(c));
+@@ -431,26 +435,17 @@ b(pillow, 0, 0, 0, 0.37, 0.406, 0.161, "#c98042", 0.073);
+ tile(pillow, 0, 0, 0.082, 0.333, 0.369, "cat");
+ block(-2.27, -0.53, 0.56, 1.47);
+ const rack = group(left, -0.38, 0, 0.451);
+-cyl(rack, 0, 0.97, 0, 0.028, 1.94, dark);
+-cyl(rack, 0, 0.04, 0, 0.231, 0.058, dark);
+-for (let i = 0; i < 4; i++) {
+-  const a = group(rack, 0, 0, 0, i * R);
+-  line(a, [0, 1.49, 0], [0.18, 1.704, 0], 0.016, dark);
+-  b(
+-    a,
+-    0.146,
+-    1.129,
+-    0,
+-    0.209,
+-    0.861,
+-    0.314,
+-    [black, dark, "#283e43", "#382c32"][i],
+-    0.091,
+-  ).rotation.z = 0.1;
+-}
+-cyl(rack, 0, 1.91, 0, 0.19, 0.025, black);
+-oval(rack, 0, 1.94, 0, 0.144, 0.116, 0.14, black);
+-block(-2.1, 0.38, 0.58, 0.57);
++rack.name = "coat stand";
++// Its parts are in metres. See coatstand.js.
++rack.scale.set(1 / sz, 1, 1 / sx);
++line(rack, [0, 0.4, 0], [0, postTop, 0], postRadius, mahogany);
++cyl(rack, 0, 1.377, 0, postRadius + 0.0004, 0.003, black);
++for (const { base, tip } of Object.values(pegs))
++  line(rack, base, tip, 0.011, mahogany);
++for (const [from, to] of Object.values(legs))
++  line(rack, from, to, 0.016, mahogany);
++hangCoats(rack, { obj, oval, texture });
++block(-2.106, 0.372, 0.618, 0.55);
+ b(left, 0.29, 0.257, 0.902, 0.46, 0.514, 0.21, black, 0.044);
+ b(left, 0.29, 0.424, 1.01, 0.24, 0.01, 0.008, glow("#395cff"));
+ block(-1.65, -0.29, 0.22, 0.46);
+diff --git a/tests/coatstand.test.js b/tests/coatstand.test.js
+new file mode 100644
+index 0000000..e291d8c
+--- /dev/null
++++ b/tests/coatstand.test.js
+@@ -0,0 +1,88 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { load } from "./scene.js";
++import { distance } from "../src/lighting.js";
++import { pegs } from "../src/coatstand.js";
++const { scene, obstacles, sx, sz, T, MeshBVH } = await load();
++scene.updateMatrixWorld(true);
++const rack = scene.getObjectByName("coat stand"),
++  same = new T.Matrix4();
++// Triangles of a part in world space, which is in metres.
++function shapes(part) {
++  const out = [];
++  part.traverse((mesh) => {
++    if (!mesh.isMesh) return;
++    const shape = new T.BufferGeometry();
++    shape.setAttribute(
++      "position",
++      mesh.geometry.getAttribute("position").clone(),
++    );
++    shape.setIndex(mesh.geometry.index.clone());
++    shape.applyMatrix4(mesh.matrixWorld);
++    shape.boundsTree = new MeshBVH(shape);
++    out.push(shape);
++  });
++  return out;
++}
++const holds = (stand, item) =>
++  stand.some((a) =>
++    item.some(
++      (b) =>
++        a.boundsTree.intersectsGeometry(b, same) ||
++        a.boundsTree.closestPointToGeometry(b, same).distance <= 0.005,
++    ),
++  );
++const names = [
++  "green cap",
++  "grey cap",
++  "white cap",
++  "dark cap",
++  "helmet",
++  "sun hat",
++  "alpine hat",
++  "hoodie",
++];
++test("everything on the coat stand rests on the post or a peg", () => {
++  const wooden = rack.children
++    .filter((o) => o.isMesh && !names.includes(o.name))
++    .flatMap(shapes);
++  for (const name of names)
++    assert.ok(holds(wooden, shapes(rack.getObjectByName(name))), name);
++});
++test("the hoodie hangs from its peg and clears the floor", () => {
++  const { min, max } = new T.Box3().setFromObject(
++    rack.getObjectByName("hoodie"),
++  );
++  assert.ok(Math.abs(max.y - pegs.hoodie.tip[1]) < 0.02, "Run npm run hoodie");
++  assert.ok(min.y > 0.06 && min.y < 0.16, `Hem at ${min.y} m`);
++});
++test("the coat stand stays off the wall and inside its footprint", () => {
++  const { min, max } = new T.Box3().setFromObject(rack),
++    { x, z } = rack.getWorldPosition(new T.Vector3());
++  assert.ok(min.x > -2.55 * sx + 0.03);
++  const covered = obstacles.some(
++    ([u, v, w, d]) =>
++      Math.abs(u - x / sx) < 0.1 &&
++      min.x / sx > u - w - 0.001 &&
++      max.x / sx < u + w + 0.001 &&
++      min.z / sz > v - d - 0.001 &&
++      max.z / sz < v + d + 0.001,
++  );
++  assert.ok(covered, "Update the block() after the coat stand");
++  // The simplified solid covers the hoodie and stops short of the hat.
++  assert.ok(distance(x / sx, 0.8, z / sz) < 0);
++  assert.ok(distance(x / sx, 1.7, z / sz) > 0.1);
++});
++test("the hoodie faces outward, so the bake lights its outside", () => {
++  const { geometry } = rack.getObjectByName("hoodie"),
++    { position } = geometry.attributes,
++    { array } = geometry.index,
++    [a, b, c] = [0, 1, 2].map(() => new T.Vector3());
++  // Panels that face away from each other enclose a positive volume.
++  let volume = 0;
++  for (let t = 0; t < array.length; t += 3) {
++    [a, b, c].forEach((p, k) => p.fromBufferAttribute(position, array[t + k]));
++    volume += a.dot(b.cross(c)) / 6;
++  }
++  assert.ok(volume > 0.001, `${volume} m³`);
++});

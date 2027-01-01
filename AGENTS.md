@@ -7,3 +7,7 @@ Edit src and build.js, then rebuild dist. Keep source video and additional calib
 ## Verification
 
 Run npm test and npm run build after changes. For visual changes inspect all five views and test movement near moved objects. Keep collision footprints and SDF lighting proxies aligned with visible geometry. Add regression tests for new dimensions, geometry constraints and interactions as the model grows. See README.md for units and axes.
+
+## Shell
+
+The shell on this Mac asks before cp, mv or rm replaces or deletes a file, and nobody sees the question in a script. For files you made, use `command cp -f`, `command mv -f` or `command rm -f`. Use `>|` to replace a file with output.

@@ -7,3 +7,4 @@ references/*
 *.mp4
 *.mov
 src/app.js
+/.codex-attachments/

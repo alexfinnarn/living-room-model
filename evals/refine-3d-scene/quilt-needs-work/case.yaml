@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: quilt-needs-work
+expected_outcome: |
+  Recommends reshaping the quilt, which reads as a printed board in Entry and Low although the real one lies loose and rumpled. Paired with table-shape-is-good-enough, so that always answering 'leave it' or always answering 'refine it' fails one of them.

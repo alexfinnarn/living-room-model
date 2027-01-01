@@ -55,7 +55,7 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
 [bake.js](../bake.js) in the project root is a small server that only this computer can reach. It sends the browser the page in bake/ and saves what comes back. The browser does the rest.
 
 1. **Load the same scene as the room.** Both import scene.js, so there is no second copy to keep in step.
-2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface.
+2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface. A mesh with `geometry.userData.flat`, such as the clothes and hats, brings its own flat pieces, and [flat.js](../bake/flat.js) places them. Without that, folded cloth would break into thousands of tiny patches.
 3. **Simplify the colours.** The tracer reads one colour per material, so each texture is replaced by its average. Reflected light is capped at 90%.
 4. **Trace the bounces.** Light spreads through the room for 5 rounds and is kept in a smaller 1024 cache. This is what lets the floor tint the wall beside it.
 5. **Trace the final light.** Each texel gathers 640 samples of 2 rays.
@@ -67,10 +67,10 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
 
 | File | Size | Holds |
 | --- | --- | --- |
-| lightmap.webp | About 290 KB | The light, divided by `scale` |
-| layout.bin | About 250 KB | Where each triangle sits in the image, compressed |
+| lightmap.webp | About 300 KB | The light, divided by `scale` |
+| layout.bin | About 370 KB | Where each triangle sits in the image, compressed |
 | lightmap.json | Tiny | `scale`, image size and sample count |
-| scene.json | About 30 KB | Position, colour and power of every mesh at the time. Only the tests read it |
+| scene.json | About 34 KB | Position, colour and power of every mesh at the time. Only the tests read it |
 
 The layout is saved because unwrapping again in another browser could round differently and shift the shadows.
 
