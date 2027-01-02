@@ -511,7 +511,11 @@ async function main() {
     }
 
     await browser.waitFrames(2, 150);
-    console.log("PASS startup (1280x800)");
+    const backend = await browser.run(
+      `document.querySelector("canvas").dataset.backend`,
+    );
+    assert.match(backend, /^web(gpu|gl)$/);
+    console.log(`PASS startup (1280x800, ${backend})`);
 
     // The hints fade by themselves, which would change pictures that should match.
     await browser.run(

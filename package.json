@@ -11,7 +11,9 @@
     "hoodie": "node tools/cloth/hoodie.js",
     "test": "node --test",
     "test:browser": "node tests/browser.js",
-    "format:check": "prettier --check \"{src,tools,tests}/**/*.js\""
+    "views": "playwright test",
+    "views:save": "playwright test --update-snapshots=all --grep \"five views\"",
+    "format:check": "prettier --check \"{src,tools,tests}/**/*.js\" playwright.config.js"
   },
   "engines": {
     "node": "^22 || ^24"
@@ -20,6 +22,7 @@
     "three": "0.188.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "esbuild": "0.28.2",
     "prettier": "3.5.3",
     "three-mesh-bvh": "0.9.18"

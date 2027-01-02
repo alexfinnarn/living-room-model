@@ -31,6 +31,20 @@ jobs:
       - run: npm run build
       - name: Run browser test
         run: npm run test:browser -- --out browser-captures
+      - run: npx playwright install --with-deps chromium
+      - name: Compare the views with the saved pictures
+        id: views
+        run: npm run views
+      # For a change that was meant: download these into tests/views and commit.
+      - name: Draw new pictures
+        if: failure() && steps.views.outcome == 'failure'
+        run: npm run views:save
+      - name: Upload new pictures
+        if: failure() && steps.views.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: saved-views
+          path: tests/views
       - name: Upload browser captures
         if: always()
         uses: actions/upload-artifact@v4
