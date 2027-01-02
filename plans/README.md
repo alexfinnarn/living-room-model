@@ -7,7 +7,7 @@ To improve the scene skills, start with [their experiments](04-refine-3d-scene.m
 | Order | Work | Status on 2 January 2027 | Completion signal |
 | --- | --- | --- | --- |
 | 1 | [Shadow semantics and repeatable views](01-lighting-tests.md) | Mostly done. Shadow part obsolete | Browser checks notice a missing object |
-| 2 | [Geometry and calibration](02-calibration.md) | Partly done. Post yes, TV no | One placement drives the model and collision area for the post and TV |
+| 2 | [Geometry and calibration](02-calibration.md) | Placement done. Most measurements left | One placement drives the model and collision area for the post and TV |
 | 3 | [Surface and lighting fidelity](03-fidelity.md) | Barely started | Matched comparisons show what improved and how much it costs |
 | 4 | [Test the scene skills](04-refine-3d-scene.md) | Paused after round 3 | Each piece of advice is kept, changed or cut because of a recorded result |
 | To discuss | [Starter kit](06-starter-kit.md) | Not agreed | A new project starts with a walkable box, an option, a model user and passing tests |

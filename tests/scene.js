@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 // The scene draws its textures on canvases, which Node does not have.
 const nothing = () => {},
@@ -12,7 +13,9 @@ globalThis.document = {
     removeEventListener: nothing,
   }),
 };
-export async function load() {
+// `moved` changes entries of src/dimensions.js before the scene is built, such as
+// { scratchingPost: { x: 1.7 } }. The file itself stays as it is.
+export async function load(moved = {}) {
   const { outputFiles } = await build({
     stdin: {
       contents:
@@ -23,6 +26,25 @@ export async function load() {
     write: false,
     format: "esm",
     target: "node22",
+    plugins: [
+      {
+        name: "moved",
+        setup({ onLoad }) {
+          onLoad(
+            { filter: /[\\/]src[\\/]dimensions\.js$/ },
+            async ({ path }) => ({
+              contents:
+                (await readFile(path, "utf8")) +
+                Object.entries(moved)
+                  .map(
+                    ([k, v]) => `\nObject.assign(${k}, ${JSON.stringify(v)});`,
+                  )
+                  .join(""),
+            }),
+          );
+        },
+      },
+    ],
     loader: { ".jpg": "dataurl", ".bin": "binary" },
   });
   // A comment makes each copy of the scene a separate module.

@@ -23,7 +23,7 @@ Baked light replaced the masks in e18ba86, and 7dea25a removed `src/lighting.js`
 - [x] Check that a short walk changes the camera and that releasing keys stops it.
 - [x] Check that every preset starts in free space and can be reached on foot (e18ba86, [lightmap.test.js](../tests/lightmap.test.js)).
 - [x] Check that the couch stops a person (4f333d2, [play.test.js](../tests/play.test.js)). This runs without a browser, on the shapes the page uses.
-- [ ] Check in the browser that furniture stops the plain viewer, which uses footprints instead of those shapes.
+- [x] Check in the browser that furniture stops the plain viewer, which uses footprints instead of those shapes. It walks into the media stand, and fails if the stand's footprint is removed.
 - [ ] Fail when an image does not load.
 - [ ] Fix the backend for captures, or report which one ran.
 - [ ] Capture two runs before setting pixel tolerances, then compare each view with a saved picture. Record observed variation separately for WebGPU and WebGL.

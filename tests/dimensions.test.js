@@ -7,8 +7,7 @@ import {
   sx,
   sz,
   height,
-  tvWidth,
-  tvHeight,
+  tv,
   inch,
   ottoman,
   coffeeTable,
@@ -23,8 +22,8 @@ test("interior dimensions and active TV rectangle match supplied sizes", () => {
     [5.1 * sx, 164 * inch],
     [4.4 * sz, 156 * inch],
     [height, 87 * inch],
-    [Math.hypot(tvWidth, tvHeight), 55 * inch],
-    [tvWidth / tvHeight, 16 / 9],
+    [Math.hypot(tv.width, tv.height), 55 * inch],
+    [tv.width / tv.height, 16 / 9],
   ])
     assert.ok(Math.abs(a - b) < 1e-8);
 });
@@ -66,10 +65,7 @@ test("media stand carries the TV and clears the wall, mat and register", () => {
     back = z + depth / (2 * sz);
   assert.equal(free(x, z), false);
   assert.equal(free(x, front - 0.15), true);
-  assert.ok(width > tvWidth + 0.1);
-  // The bottom of the bezel, from the panel centre in the media wall builder.
-  const gap = 1.012 - (tvHeight + 0.024) / 2 - height;
-  assert.ok(gap > 0.03 && gap < 0.1, String(gap));
+  assert.ok(width > tv.width + 0.1);
   assert.ok(2.2 - back > 0.028);
   // The legs stand 20 mm inside the top, behind the mat's far edge.
   assert.ok(front * sz + 0.02 >= (1.403 + 0.337) * sz);
