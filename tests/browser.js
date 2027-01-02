@@ -435,6 +435,26 @@ function meanAbsDiff(a, b) {
   return total / a.length;
 }
 
+// Waits for something to become true. Software drawing, as on GitHub, is slow
+// enough to run the page in slow motion, so a fixed wait would not do.
+async function until(what, test, seconds = 30) {
+  for (const end = Date.now() + seconds * 1000; ; await pause(100)) {
+    const got = await test();
+    if (got) return got;
+    if (Date.now() > end) throw Error(`Waited ${seconds} s: ${what}`);
+  }
+}
+// Two pictures in a row that match.
+const atRest = (what, look) => {
+  let last;
+  return until(what, async () => {
+    const next = await look(),
+      same = last && meanAbsDiff(last.rgb, next.rgb) === 0;
+    last = next;
+    return same && next;
+  });
+};
+
 async function main() {
   const started = Date.now();
   const outDir = parseOutDir(process.argv.slice(2));
@@ -637,28 +657,28 @@ async function main() {
         "#cat=behind" + (who && "&as=" + who),
       );
       const from = await look(`as-${name}`),
-        where = () =>
-          browser.run(`document.querySelector("canvas").dataset.at`),
-        start = (await where())?.split(" ").map(Number);
+        where = async () =>
+          (await browser.run(`document.querySelector("canvas").dataset.at`))
+            .split(" ")
+            .map(Number),
+        start = who && (await where());
       await stick("pointerdown", -40);
       await pause(700);
+      // The camera alone also changes the picture, so go by the distance.
+      if (who)
+        await until(`${name} should walk 25 cm`, async () => {
+          const at = await where();
+          return Math.hypot(at[0] - start[0], at[2] - start[2]) > 0.25;
+        });
       const rate = await browser.run(
         `document.querySelector("#hud-fps").textContent`,
       );
       await stick("pointerup", -40);
-      await pause(900);
-      const to = await look(`as-${name}-moved`),
+      const to = await atRest(`${name} should stop`, () =>
+          look(`as-${name}-moved`),
+        ),
         moved = meanAbsDiff(from.rgb, to.rgb);
       assert.ok(moved > 1, `${name} did not move (diff=${moved.toFixed(2)})`);
-      if (who) {
-        // The camera alone also changes the picture, so check the distance.
-        const end = (await where()).split(" ").map(Number),
-          far = Math.hypot(end[0] - start[0], end[2] - start[2]);
-        assert.ok(far > 0.25, `${name} only went ${far.toFixed(2)} m`);
-      }
-      await pause(500);
-      const rest = await look(`as-${name}-rest`);
-      assert.equal(meanAbsDiff(to.rgb, rest.rgb), 0, `${name} keeps moving`);
       console.log(
         `PASS ${name} moves with the thumbstick (diff=${moved.toFixed(2)}, ${rate}) and stops`,
       );
@@ -666,10 +686,9 @@ async function main() {
 
     // A person puts their feet up, and gets up again to walk.
     await browser.run(`location.hash = "#as=human"`);
-    await pause(600);
+    await atRest("the person should appear", () => look("standing"));
     await browser.pressKey("r");
-    await pause(1600);
-    await look("sitting");
+    await atRest("the person should sit down", () => look("sitting"));
     const sitting = await browser.run(
       `document.querySelector("canvas").dataset.at`,
     );
@@ -678,7 +697,7 @@ async function main() {
       /Feet up at (19|20) in, seat at 2\d in, leaning back/,
     );
     await browser.pressKey("r");
-    await pause(1200);
+    await atRest("the person should get up", () => look("up-again"));
     assert.notEqual(
       await browser.run(`document.querySelector("canvas").dataset.at`),
       sitting,
