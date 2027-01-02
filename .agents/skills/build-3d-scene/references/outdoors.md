@@ -40,6 +40,8 @@ Collision follows the same ground. Test a walk all the way around, up each step 
 - A small sky picture is enough for light. If the background looks soft, use a larger ordinary picture for that alone.
 - Without a picture, Three.js has a computed sky, `SkyMesh` for WebGPU and `Sky` for WebGL. Render it into an environment map so that it lights the scene too.
 - Balance the two before setting exposure. Compare a sunlit side with a shaded one, and match the difference in the sunny photo. In a trial, the computed sky at full strength washed out the colors and hid the shadows between siding boards. Turning `environmentIntensity` down to about a quarter brought them back.
+- Keep a strongly blue sky as the background only, and light the scene with a cloudy or paler one. In one build the blue sky turned every shaded wall blue.
+- Make walls block the sun from both sides. Thin walls often have only an outside face, and sunlight then passes through them onto the floor inside. In Three.js set `shadowSide` to `DoubleSide`, then look inside with the sun on.
 - A light bake suits a building that will not change under a fixed sun. If the sun moves or parts are swapped, use live shadows.
 
 Judge colors under the cloudy light as well. Low sun makes every wall look warm.

@@ -38,6 +38,7 @@ Count parts from an enlarged crop, and confirm in a second photo.
 Test on a real phone early if anyone will use one. An emulated phone finds layout mistakes, but not buttons that are hard to hit or a page that runs out of memory.
 
 - Give touch controls for walking and looking. Make walking buttons at least 64 px and other buttons at least 44 px, and keep them clear of the screen's edges.
+- Give every page in a project the same controls. Copy the direction of dragging and the keys from the page people already use, then try them.
 - Holding a button must keep walking and must not select text or open a menu.
 - Check upright and sideways. Sideways leaves little height, so put the controls in one row.
 

@@ -11,7 +11,17 @@ import {
 import { settle } from "../.agents/skills/refine-3d-scene/scripts/cloth.mjs";
 import { share } from "../.agents/skills/refine-3d-scene/scripts/screen-share.mjs";
 import {
+  ruler,
+  view,
+} from "../.agents/skills/refine-3d-scene/scripts/flatten-photo.mjs";
+import {
+  moments,
+  serve,
+  sharpness,
+} from "../.agents/skills/refine-3d-scene/scripts/video-frames.mjs";
+import {
   fit,
+  onto,
   solve as solveRows,
 } from "../.agents/skills/refine-3d-scene/scripts/straighten-photo.mjs";
 import {
@@ -250,6 +260,120 @@ test("two sewn layers face outward and stay joined", () => {
 test("too few points are refused", () => {
   assert.throws(() => solve({ known: screen.slice(0, 3), image }), /4 known/);
 });
+test("three points and an edge are enough once the lens is known", () => {
+  const [a, b, c, d] = screen,
+    edge = {
+      edge: [c.world, d.world],
+      pixel: see([0.1, 1.335, 0]).pixel,
+    },
+    known = [a, b, see([0.9, 0, 0.7]), edge],
+    r = measure({ image, known, focal: 980 });
+  assert.ok(off(r.cam, truth) < 1e-3, String(r.cam));
+  assert.ok(r.few);
+  assert.throws(() => solve({ image, known }), /4 known/);
+  // Three points alone would fit perfectly even if one were wrong.
+  assert.throws(
+    () => solve({ image, known: known.slice(0, 3), focal: 980 }),
+    /3 and an edge/,
+  );
+});
+test("a flattened surface follows the camera", () => {
+  const wall = {
+      topLeft: [-2, 2.4, 0],
+      topRight: [3, 2.4, 0],
+      bottomLeft: [-2, 0, 0],
+    },
+    { size, matrix } = view(truth, wall, image),
+    place = onto(matrix, 2);
+  assert.deepEqual(size, [5, 2.4]);
+  for (const [u, v] of [
+    [0.2, 0.9],
+    [0.5, 0.5],
+    [0.7, 0.1],
+  ]) {
+    const world = [-2 + 5 * u, 2.4 - 2.4 * v, 0],
+      [x, y] = project(truth, world, image),
+      got = place(u, v);
+    // The photo here is twice the size the camera was solved at.
+    assert.ok(Math.hypot(got[0] - 2 * x, got[1] - 2 * y) < 1e-6);
+  }
+  // A floor that runs on behind the camera has no picture there.
+  const floor = {
+    topLeft: [-1, 0, 0],
+    topRight: [1, 0, 0],
+    bottomLeft: [-1, 0, 8],
+  };
+  const under = onto(view(truth, floor, image).matrix, 1);
+  assert.ok(under(0.5, 0.1).every(Number.isFinite));
+  assert.ok(under(0.5, 0.9).every(Number.isNaN));
+  const { topLeft, topRight, bottomLeft } = wall;
+  assert.throws(
+    () =>
+      view(
+        truth,
+        { topLeft: topRight, topRight: topLeft, bottomLeft: [3, 0, 0] },
+        image,
+      ),
+    /mirrored/,
+  );
+  assert.throws(
+    () => view(truth, { topLeft, topRight, bottomLeft: [-1, 0, 0] }, image),
+    /right angle/,
+  );
+  // Lines are labeled with world positions, whichever way the edge runs.
+  const { across, down } = ruler(wall, 1);
+  assert.deepEqual(
+    across.marks.map(([, value]) => value),
+    [-2, -1, 0, 1, 2, 3],
+  );
+  assert.equal(across.name + down.name, "xy");
+  assert.deepEqual(
+    down.marks.map(([t, value]) => [+t.toFixed(3), value]),
+    [
+      [1, 0],
+      [0.583, 1],
+      [0.167, 2],
+    ],
+  );
+  const slope = { ...wall, bottomLeft: [-2, 1.4, 1] };
+  assert.equal(ruler(slope, 1).down.name, "m");
+});
+test("video frames are spread out, and blur counts as less sharp", async () => {
+  const parts = moments(60, 3);
+  assert.equal(parts.length, 3);
+  parts.forEach((times, i) =>
+    assert.ok(times.every((t) => t > 20 * i && t < 20 * (i + 1))),
+  );
+  const size = 12,
+    paint = (shade) =>
+      Uint8Array.from({ length: 4 * size * size }, (_, i) =>
+        shade(Math.floor(i / 4) % size),
+      ),
+    hard = paint((x) => (x < 6 ? 0 : 240)),
+    soft = paint((x) => Math.min(240, x * 20));
+  assert.ok(sharpness(hard, size, size) > 2 * sharpness(soft, size, size) + 1);
+  // Chrome asks for parts of the file to move around in it.
+  const file = "package.json",
+    whole = await readFile(file),
+    server = serve(file, whole.length);
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/video`,
+      ask = (range) => fetch(url, { headers: { range } }),
+      part = await ask("bytes=3-9");
+    assert.equal(part.status, 206);
+    assert.equal(
+      part.headers.get("content-range"),
+      `bytes 3-9/${whole.length}`,
+    );
+    assert.equal(await part.text(), whole.subarray(3, 10).toString());
+    assert.equal((await ask(`bytes=${whole.length}-`)).status, 416);
+    assert.equal(await (await fetch(url)).text(), whole.toString());
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
 test("screen share matches a panel facing the camera and drops hidden ones", () => {
   const camera = { position: [0, 1, 4], yaw: 0, pitch: 0, fov: 90 },
     view = [1000, 1000];
@@ -353,7 +477,7 @@ test("every scene command explains itself", () => {
   const { stdout, status } = scene(["help"]);
   assert.equal(status, 0);
   const names = [...stdout.matchAll(/^ {2}([a-z]+) {2,}[A-Z]/gm)];
-  assert.equal(names.length, 9);
+  assert.equal(names.length, 11);
   for (const [, name] of names) {
     const asked = scene(["help", name]);
     assert.equal(asked.status, 0, name);
@@ -420,12 +544,14 @@ test("files used by both skills are the same in each", async () => {
     "references/research.md",
     "scripts/blender.mjs",
     "scripts/cloth.mjs",
+    "scripts/flatten-photo.mjs",
     "scripts/light-pieces.mjs",
     "scripts/look.mjs",
     "scripts/measure-photo.mjs",
     "scripts/scene.mjs",
     "scripts/screen-share.mjs",
     "scripts/straighten-photo.mjs",
+    "scripts/video-frames.mjs",
   ])
     assert.equal(
       await at("build-3d-scene", file),

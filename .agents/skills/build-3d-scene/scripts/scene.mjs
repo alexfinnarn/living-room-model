@@ -5,16 +5,20 @@ import { text } from "node:stream/consumers";
 import { closePages, shoot, wait, walk } from "./look.mjs";
 import { command as blender } from "./blender.mjs";
 import { command as cloth } from "./cloth.mjs";
+import { command as flatten } from "./flatten-photo.mjs";
 import { command as measure } from "./measure-photo.mjs";
 import { command as share } from "./screen-share.mjs";
 import { command as straighten } from "./straighten-photo.mjs";
+import { command as frames } from "./video-frames.mjs";
 import { topic as pieces } from "./light-pieces.mjs";
 
 const commands = {
   shoot,
   walk,
   wait,
+  frames,
   measure,
+  flatten,
   share,
   straighten,
   cloth,
