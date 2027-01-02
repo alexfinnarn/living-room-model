@@ -13,14 +13,14 @@ Use this as an exercise in a working branch. The example leaves the checked-in s
 
 ## Change the clothes on the hooks
 
-The clothes are not built by hand. [drape.js](../drape.js) cuts each garment to size, drops it from its hook and saves the settled shape in src/cloth.
+The clothes are not built by hand. [garments.js](../tools/cloth/garments.js) cuts each garment to size, drops it from its hook and saves the settled shape in src/cloth.
 
 1. Change the garment's entry near the `top("shell", …)` calls. `length`, `sleeve`, `chest` and `hood` are in metres. `yaw` turns it on its hook, and a larger `bend` makes the cloth softer. Colours and stitching are in [src/scene/media-wall.js](../src/scene/media-wall.js) and need no new drape.
 2. Run `npm run drape`. It takes about a minute, needs no browser and prints the space each garment takes up. The same settings give the same shape.
 3. If that space changed, update the `addObstacle()` call for the hooks in [src/scene/floor-details.js](../src/scene/floor-details.js). [cloth.test.js](../tests/cloth.test.js) checks it.
 4. Bake the light again.
 
-If you move the hooks, update `entryHooks` in [src/dimensions.js](../src/dimensions.js). If you move the cap, tall carton or console, change them at the top of drape.js too and run it again. It keeps its own copy of their positions.
+If you move the hooks, update `entryHooks` in [src/dimensions.js](../src/dimensions.js). If you move the cap, tall carton or console, change them at the top of garments.js too and run it again. It keeps its own copy of their positions.
 
 ## Set objects down
 

@@ -13,7 +13,7 @@ Corrections from a review on 31 December 2026, not yet worked into the pilots be
 
 > Use $refine-3d-scene to compare the current shoes and hanging coat against the approved references. Recommend one experiment and one object to leave alone. Give the camera setup and a visible acceptance check for each. Review only.
 
-If skill discovery is unavailable, open the linked SKILL.md directly. Follow [AGENTS.md](../AGENTS.md). Keep private images and comparison captures local. Use the [calibration notes](../README.md#calibration) and [editing checklist](../docs/editing.md). Use a fresh render for the baseline because preview.jpg predates baked light.
+If skill discovery is unavailable, open the linked SKILL.md directly. Follow [AGENTS.md](../AGENTS.md). Keep private images and comparison captures local. Use the [calibration notes](../README.md#calibration) and [editing checklist](../docs/editing.md). Use a fresh render for the baseline because docs/preview.jpg predates baked light.
 
 ## Additional calibration photos
 
@@ -84,7 +84,7 @@ Use Hall view and references 2332 and 2333. Identify the right-wall passage by i
 - Keep placement and estimates shared. Update [dimensions.js](../src/dimensions.js) and README for new dimensions. Keep applicable footprints and SDF proxies aligned. Add geometry, support and movement regression tests.
 - Start with one object module if needed. Possible later locations are `src/objects/`, `generate/` and `src/generated/`. A per-object generation command and GLB support are proposals. Prefer the smallest format the viewer, baker and Node tests can all consume.
 - For view synthesis, keep the display surface out of baked emitters and lightmap traversal. The baker interprets basic materials as lights. Check the startup reflection capture for missing or recursive content. Test WebGPU and the WebGL 2 fallback where available. Document unsupported formats and untested devices.
-- The scene currently collects lit meshes synchronously. Finish asset loading before that traversal in every consumer. Check [build.js](../build.js), [bake.js](../bake.js), [baker](../bake/bake.js) and [Node scene loader](../tests/scene.js). Keep the bundled HTML usable offline. Preserve stable mesh order and check lightmap layout compatibility.
+- The scene currently collects lit meshes synchronously. Finish asset loading before that traversal in every consumer. Check [build.js](../tools/build.js), [bake server](../tools/bake/server.js), [baker](../tools/bake/bake.js) and [Node scene loader](../tests/scene.js). Keep the bundled HTML usable offline. Preserve stable mesh order and check lightmap layout compatibility.
 - Regenerate the [baked light](../docs/baking.md) after changing shapes, even if bounding boxes stay the same. The stale test can miss changed vertices within the same bounds. Never judge a rough variant using another variant's lightmap. Use a preview bake for iteration and verify 640 samples for the current final bake.
 - Run `npm test` and `npm run build`. Compare all five views and movement in development and the standalone build. Check for fallback lighting and console errors. Record missing checks explicitly.
 - Record generation time, delivered bytes, startup and moving-frame costs independently. A longer indicated startup is acceptable. If delays become noticeable, extend the existing “Building the room…” status with real stages and failure feedback. Favor smooth movement and visual improvement over small startup savings.

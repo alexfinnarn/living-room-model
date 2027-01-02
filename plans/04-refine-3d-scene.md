@@ -314,7 +314,7 @@ The room now has stand-2, garments-2, quilt-2, post-1 and coats-1. I chose betwe
 
 Joining them took some work that no single run could show:
 
-- garments-2 and coats-1 had each written the same step that lays cloth flat before the light is baked. One copy remains, in [flat.js](../bake/flat.js).
+- garments-2 and coats-1 had each written the same step that lays cloth flat before the light is baked. One copy remains, in [flat.js](../tools/bake/flat.js).
 - The new stand is taller and wider than the one the clothes were settled beside, so they were settled again.
 - garments-2 and quilt-2 each added a file called `cloth.js`. The quilt's is now [quilt.js](../src/quilt.js).
 - quilt-2's test found the quilt by its number of points, and the hoodie has more. It now looks for a name.

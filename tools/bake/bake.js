@@ -7,8 +7,8 @@ import {
   RayTracedRadiosity,
   rayTracedRadiosityIrradiance,
 } from "three/addons/lighting/RayTracedRadiosity.js";
-import { scene, loading, bakeOnly, lit } from "../src/scene.js";
-import { packLayout, signature } from "../src/lightmap.js";
+import { scene, loading, bakeOnly, lit } from "../../src/scene.js";
+import { packLayout, signature } from "../../src/lightmap.js";
 import { denoise, spread } from "./filter.js";
 import { unwrapFlat } from "./flat.js";
 const query = new URLSearchParams(location.search),
