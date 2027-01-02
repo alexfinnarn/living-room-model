@@ -133,11 +133,19 @@ class TouchControls {
     if (this.root) this.root.hidden = !this.enabled || !this.available;
   }
 
-  setMode(mode) {
+  setMode(mode, strafe = mode === "look") {
     const labels = BUTTON_LABELS[mode];
     if (!labels) return;
     this.reset();
     if (!this.root) return;
+    if (this.stick) {
+      this.stick.setAttribute(
+        "aria-label",
+        strafe
+          ? "Movement joystick: drag to move in any direction"
+          : "Movement joystick: drag up or down to move, left or right to turn",
+      );
+    }
     for (const button of this.buttons) {
       const action = button.getAttribute("data-touch-action");
       button.hidden = !labels[action];

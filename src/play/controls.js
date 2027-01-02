@@ -82,6 +82,7 @@ export function createPlay({
     // Which way it faces, from +Z toward +X, and how fast it goes and turns.
     heading = 0,
     speed = 0,
+    strafe = 0,
     turning = 0,
     // The camera, around the character.
     orbit = 0,
@@ -107,9 +108,9 @@ export function createPlay({
         ...{ id: "as", label: "Play as" },
         pick: (value) => choose(value || null),
         items: [
-          { value: "", label: "Look around", icon: "eye" },
-          ...Object.entries(cast).map(([value, { label, icon }]) => ({
-            ...{ value, label, icon },
+          { value: "", label: "Look around", short: "Look", icon: "eye" },
+          ...Object.entries(cast).map(([value, { label, short, icon }]) => ({
+            ...{ value, label, short, icon },
           })),
         ],
       },
@@ -128,36 +129,62 @@ export function createPlay({
       for (const k in touch) touch[k] = 0;
     },
   });
-  const kind = () =>
+  const canSit = () => who === "human" && cast[who]?.sit !== false,
+    kind = () =>
       !who
         ? "look"
         : bodies[who].flies
           ? "flies"
-          : who === "human"
+          : canSit()
             ? "person"
             : "walks",
-    guide = () =>
-      hud.keys(
-        guides[kind()],
-        [
+    guide = () => {
+      const pov = !!who && camera === "pov",
+        own = !who
+          ? [...guides.look, ["C", "Play as"], [`1–${views.length}`, "Views"]]
+          : pov
+            ? [
+                ["W A S D", bodies[who].flies ? "Fly" : "Walk"],
+                ["Drag", "Look"],
+                ...(bodies[who].flies
+                  ? [
+                      ["E", "Up"],
+                      ["Q", "Down"],
+                      ["Shift", "Fast"],
+                    ]
+                  : [
+                      ["Shift", "Run"],
+                      ["Space", "Jump"],
+                      ...(canSit() ? [["R", "Sit"]] : []),
+                    ]),
+              ]
+            : guides[kind()],
+        shared = [
           ...(who
             ? [
-                ["Drag", "Look around"],
+                ...(pov ? [] : [["Drag", "Look around"]]),
                 ["Wheel", "Zoom"],
                 ["V", "Next camera"],
               ]
             : [["Arrows", "Turn"]]),
-          ["C", "Play as"],
+          ...(who ? [["C", "Play as"]] : []),
           ...[...groups, ...buttons].map(({ key, label }) => [key, label]),
-          [`1 to ${views.length}`, "Views"],
-        ],
-        !!who,
-        pad.available,
-      );
+          ...(who ? [[`1 to ${views.length}`, "Views"]] : []),
+        ];
+      hud.keys(own, shared, !!who, pad.available);
+    };
   pad.onAvailabilityChange = guide;
   function aim(next) {
+    if (next === "pov" && who && camera !== "pov") {
+      heading += orbit;
+      orbit = 0;
+    }
     camera = next;
     if (seat) orbit = camera === "pov" ? 0 : 2.5;
+    if (who) {
+      guide();
+      pad.setMode(kind(), camera === "pov");
+    }
     hud.markCamera(camera);
     dirty = true;
   }
@@ -176,7 +203,7 @@ export function createPlay({
     keys.add(k);
     if (e.repeat) return;
     const group = groups.find(({ key }) => key.toLowerCase() === k);
-    if (k === "r" && who === "human") rest();
+    if (k === "r" && canSit()) rest();
     else if (k === "c") hud.next("as");
     else if (group) hud.next(group.id);
     else if (views[+k - 1]) onView(+k - 1);
@@ -211,9 +238,13 @@ export function createPlay({
     const before = pointers.size > 1 && apart(),
       [dx, dy] = [e.clientX - p.x, e.clientY - p.y];
     Object.assign(p, { x: e.clientX, y: e.clientY });
-    if (before) nearer((zoom * before) / Math.max(1, apart()));
+    if (before && who) nearer((zoom * before) / Math.max(1, apart()));
     else if (!who) onDrag(dx, dy);
-    else {
+    else if (camera === "pov" && !seat) {
+      heading -= dx * 0.0065;
+      tilt = clamp(tilt + dy * 0.005, -0.9, 1.3);
+      orbit = 0;
+    } else {
       orbit -= dx * 0.0065;
       tilt = clamp(tilt + dy * 0.005, -0.9, 1.3);
       resting = 4;
@@ -225,6 +256,7 @@ export function createPlay({
   canvas.addEventListener(
     "wheel",
     (e) => {
+      if (!who) return;
       e.preventDefault();
       nearer(zoom + e.deltaY * 0.001);
     },
@@ -253,7 +285,7 @@ export function createPlay({
     const found = findSeat(body, heading, land);
     if (!found) return hud.notify("Nowhere to sit within reach");
     seat = found;
-    speed = turning = 0;
+    speed = strafe = turning = 0;
     // Seen from in front, because there is a wall or a cushion behind.
     orbit = camera === "pov" ? 0 : 2.5;
     resting = 0;
@@ -290,7 +322,7 @@ export function createPlay({
     who = next;
     still();
     onChange(who);
-    pad.setMode(kind());
+    pad.setMode(kind(), !!who && camera === "pov");
     guide();
     dirty = true;
     if (!who) return;
@@ -298,7 +330,7 @@ export function createPlay({
     const start = enter(who);
     rebuild(start.at);
     heading = start.heading;
-    speed = turning = orbit = resting = sat = 0;
+    speed = strafe = turning = orbit = resting = sat = 0;
     seat = null;
     tilt = 0.2;
     zoom = 1;
@@ -342,7 +374,7 @@ export function createPlay({
                 : spec.walk * f,
       ease = (rate) => 1 - Math.exp(-dt * rate),
       jump = !!touch.up || on(" ");
-    if (who === "human" && touch.down && !wasDown) rest();
+    if (canSit() && touch.down && !wasDown) rest();
     wasDown = touch.down;
     if (seat && !seat.leaving && (asked.f || asked.r || jump)) rise();
     if (seat) {
@@ -350,24 +382,46 @@ export function createPlay({
       dirty ||= sat < 1;
       if (seat.leaving && sat === 0) seat = null;
     }
+    const pov = camera === "pov";
     speed += (pace - speed) * ease(9);
     if (Math.abs(speed) < 0.01 && !f) speed = 0;
-    turning += (-2.6 * r - turning) * ease(14);
-    if (Math.abs(turning) < 0.01 && !r) turning = 0;
-    heading += turning * dt;
-    orbit += turn * 1.7 * dt;
+    if (pov && !seat) {
+      const sideAnalog = touch.right && !on("d"),
+        sideLeft = touch.left && !on("a"),
+        sideMag = Math.abs(r),
+        sidePace =
+          (sideAnalog || sideLeft) && sideMag > 0.5
+            ? (spec.walk + (spec.run - spec.walk) * (sideMag - 0.5) * 2) *
+              Math.sign(r)
+            : on("shift") || touch.sprint
+              ? spec.run * r
+              : sideAnalog || sideLeft
+                ? spec.walk * 2 * r
+                : spec.walk * r;
+      strafe += (sidePace - strafe) * ease(9);
+      if (Math.abs(strafe) < 0.01 && !r) strafe = 0;
+      turning = 0;
+      heading += turn * 1.7 * dt;
+      orbit = 0;
+    } else {
+      strafe = 0;
+      turning += (-2.6 * r - turning) * ease(14);
+      if (Math.abs(turning) < 0.01 && !r) turning = 0;
+      heading += turning * dt;
+      orbit += turn * 1.7 * dt;
+    }
     tilt = clamp(tilt - nod * dt, -0.9, 1.3);
     if (turn || nod) resting = 4;
     // After a drag, the camera settles behind it again once it walks on.
     if (pointers.size === 0) resting = Math.max(0, resting - dt);
-    if (!resting && Math.abs(speed) > 0.1) {
+    if (!pov && !resting && Math.abs(speed) > 0.1) {
       orbit -= Math.round(orbit / (2 * Math.PI)) * 2 * Math.PI;
       orbit -= orbit * ease(2.2);
     }
     const was = me.y,
       gone = body.move(dt, {
-        x: Math.sin(heading) * speed,
-        z: Math.cos(heading) * speed,
+        x: Math.sin(heading) * speed - Math.cos(heading) * strafe,
+        z: Math.cos(heading) * speed + Math.sin(heading) * strafe,
         climb: spec.flies ? clamp(lift + on(" "), -1, 1) : 0,
         jump: jump && !seat,
       });
@@ -384,6 +438,7 @@ export function createPlay({
     const redraw =
       dirty ||
       speed ||
+      strafe ||
       turning ||
       turn ||
       nod ||

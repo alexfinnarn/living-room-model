@@ -109,6 +109,8 @@ const play = createPlay({
       items: Object.entries(ideas).map(([value, { name }]) => ({
         value,
         label: value === "none" ? "No cat furniture" : name,
+        short:
+          value === "none" ? "No ramp" : value === "behind" ? "Cat ramp" : name,
         icon: value === "none" ? "none" : "ramp",
       })),
     },
