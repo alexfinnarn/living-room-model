@@ -1,6 +1,6 @@
 # 01 · Shadow semantics and repeatable views
 
-> Status on 2 January 2027: the shadow patch is obsolete. The browser baseline is built. The official pictures still have to be drawn on GitHub, which is the one open box.
+> Status on 2 January 2027: the shadow patch is obsolete. The browser baseline is done. How much pictures vary between GitHub's machines is not known yet, so the limit may need adjusting.
 
 Baseline at commit b2b4e13: both rays below returned zero shadow. Their starting clearances were approximately 0.171 m and 1.205 m respectively.
 
@@ -28,7 +28,7 @@ Baked light replaced the masks in e18ba86, and 7dea25a removed `src/lighting.js`
 - [x] Fix the backend for captures. The page writes it on the canvas. `views.spec.js` asks for one and checks it, and `browser.js` reports it.
 - [x] Capture repeated runs before setting pixel tolerances, then compare each view with a saved picture. See the table below.
 - [x] Hide the TV to verify that the comparison catches it. This is now a test of its own, so it keeps being checked.
-- [ ] Commit the official pictures, drawn on GitHub, to `tests/views`. Then see how much they vary between its machines and adjust the limit if needed.
+- [x] Commit the official pictures, drawn on GitHub, to `tests/views`.
 
 ### How much pictures vary
 
