@@ -9,7 +9,7 @@ Work at the scale the viewer actually sees. Follow the project's units, asset pe
 
 ## Use the supplied tool
 
-`node scripts/scene.mjs help`, run with the path to this skill's folder, lists commands that take pictures, test walks, wait for light bakes, measure from photos, straighten patterns and let cloth settle. Do not pipe a slow one through `tail`, which hides its progress. `help <command>` gives the input format and an example. In this skill, `scene` is short for that command. Check it before writing a helper of your own. If a command fails or does not fit, say so in your report, so that it can be fixed.
+`node scripts/scene.mjs help`, run with the path to this skill's folder, lists commands that take pictures, test walks, wait for light bakes, measure from photos, flatten walls to scale, save stills from video, straighten patterns and let cloth settle. Do not pipe a slow one through `tail`, which hides its progress. `help <command>` gives the input format and an example. In this skill, `scene` is short for that command. Check it before writing a helper of your own. If a command fails or does not fit, say so in your report, so that it can be fixed.
 
 ## Choose the pass
 

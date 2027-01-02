@@ -16,7 +16,7 @@
 
 Check whether the renderer actually uses the channel you plan to vary. A diffuse lightmap alone carries no directional lighting for a normal map. Test under the available reflections or direct lights. Watch for photo textures with shadows or glare already present.
 
-To take a pattern from a photo, use `scene straighten`. It corrects the angle and a gentle curve, and can even out light from one side. Check that the project may use the photo first.
+To take a pattern from a photo, use `scene straighten`. It corrects the angle and a gentle curve, and can even out light from one side. For a whole wall seen at an angle, `scene flatten` gives a picture that is also to scale. Check that the project may use the photo first.
 
 **Find the smallest detail that can show.** Anything narrower than about three light map pixels, or three screen pixels at the closest approach, will not read as a shape. Smoothing after a bake pushes that higher. With 13 mm light map pixels, plan folds of 4 to 5 cm and leave stitches to the texture. `scene share` prints this limit for each view.
 

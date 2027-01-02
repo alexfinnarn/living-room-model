@@ -79,15 +79,39 @@ export function fit(points, size, solve) {
   };
   return { place, worst };
 }
-async function draw({ data, points, size, width, even, type }) {
+// Follow a flat surface as a known camera sees it. Nothing behind the camera
+// has a place in the photo.
+export function onto(m, scale) {
+  return (u, v) => {
+    const [x, y, ahead] = [0, 3, 6].map(
+      (i) => m[i] * u + m[i + 1] * v + m[i + 2],
+    );
+    return ahead > 0.01
+      ? [(scale * x) / ahead, (scale * y) / ahead]
+      : [NaN, NaN];
+  };
+}
+async function draw(job) {
+  const { data, points, size, width, even, type, matrix, from: taken } = job;
   const picture = await createImageBitmap(await (await fetch(data)).blob());
   const paper = (w, h) => new OffscreenCanvas(w, h).getContext("2d");
+  if (
+    taken &&
+    Math.abs(
+      (picture.width * taken.height) / (picture.height * taken.width) - 1,
+    ) > 0.01
+  )
+    throw Error(
+      `The photo is ${picture.width} x ${picture.height}, which is not the shape given in image`,
+    );
   const from = paper(picture.width, picture.height);
   from.drawImage(picture, 0, 0);
   const { width: W, height: H } = picture,
     photo = from.getImageData(0, 0, W, H).data,
     height = Math.round((width * size[1]) / size[0]),
-    { place, worst } = fit(points, size, solve),
+    { place, worst } = matrix
+      ? { place: onto(matrix, picture.width / taken.width), worst: 0 }
+      : fit(points, size, solve),
     out = new Float32Array(width * height * 3);
   const linear = Float32Array.from({ length: 256 }, (_, i) =>
     i <= 10 ? i / 3294.6 : ((i / 255 + 0.055) / 1.055) ** 2.4,
@@ -98,7 +122,8 @@ async function draw({ data, points, size, width, even, type }) {
       const [a, b] = place((x + 0.5) / width, (y + 0.5) / height),
         i = Math.floor(a - 0.5),
         j = Math.floor(b - 0.5);
-      if (i < 0 || j < 0 || i > W - 2 || j > H - 2) {
+      // Written so that a missing place counts as outside.
+      if (!(i >= 0 && j >= 0 && i <= W - 2 && j <= H - 2)) {
         outside++;
         continue;
       }
@@ -143,22 +168,63 @@ async function draw({ data, points, size, width, even, type }) {
       image.data[4 * p + 3] = 255;
     }
   result.putImageData(image, 0, 0);
+  if (job.lines) {
+    const { across, down } = job.lines,
+      text = (words, x, y) => {
+        result.strokeText(words, x, y);
+        result.fillText(words, x, y);
+      };
+    Object.assign(result, {
+      ...{ font: "13px sans-serif", fillStyle: "#ff0", lineWidth: 3 },
+      strokeStyle: "#000",
+    });
+    for (const [t] of across.marks)
+      result.fillRect(Math.round(t * width), 0, 1, height);
+    for (const [t] of down.marks)
+      result.fillRect(0, Math.round(t * height), width, 1);
+    for (const [t, value] of across.marks)
+      text(`${across.name} ${value}`, t * width + 3, 13);
+    for (const [t, value] of down.marks)
+      text(`${down.name} ${value}`, 3, t * height - 4);
+  }
   const blob = await result.canvas.convertToBlob({ type, quality: 0.88 });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = "";
   for (let i = 0; i < bytes.length; i += 8192)
     text += String.fromCharCode(...bytes.subarray(i, i + 8192));
   const [a, b] = [place(0, 0.5), place(1, 0.5)];
+  // Photo pixels per metre, where the surface is seen worst and best.
+  const fine = [];
+  for (let i = 1; i < 20; i++)
+    for (let j = 1; j < 20; j++) {
+      const spots = [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ].map(([s, t]) => place((i + s / 100) / 20, (j + t / 100) / 20)),
+        [p, q, r] = spots;
+      if (spots.some(([x, y]) => !(x >= 0 && y >= 0 && x <= W && y <= H)))
+        continue;
+      fine.push(
+        (2000 * Math.hypot(q[0] - p[0], q[1] - p[1])) / size[0],
+        (2000 * Math.hypot(r[0] - p[0], r[1] - p[1])) / size[1],
+      );
+    }
   return {
     data: btoa(text),
     ...{ worst, slope, width, height },
     outside: outside / (width * height),
     across: Math.hypot(a[0] - b[0], a[1] - b[1]),
+    finest: fine.length ? [Math.min(...fine), Math.max(...fine)] : [0, 0],
   };
 }
 export async function straighten(input) {
-  const { photo, points, size, width = 1024, even = false } = input;
+  const { photo, out, points, size, width = 1024, even = false } = input;
   if (points.length < 4) throw Error("Give at least four points");
+  return redraw({ photo, out, points, size, width, even });
+}
+// Draws the job in a browser page and saves the result.
+export async function redraw({ photo, out, ...work }) {
   const kinds = {
     ".jpg": "jpeg",
     ".jpeg": "jpeg",
@@ -171,13 +237,13 @@ export async function straighten(input) {
     return "image/" + found;
   };
   const data = `data:${kind(photo)};base64,${(await readFile(photo)).toString("base64")}`;
-  const job = { data, points, size, width, even, type: kind(input.out) };
+  const job = { ...work, data, type: kind(out) };
   const page = await open("about:blank");
   try {
     const made = await page.run(
-      `${solve};${fit};(${draw})(${JSON.stringify(job)})`,
+      `${solve};${fit};${onto};(${draw})(${JSON.stringify(job)})`,
     );
-    await writeFile(input.out, Buffer.from(made.data, "base64"));
+    await writeFile(out, Buffer.from(made.data, "base64"));
     delete made.data;
     return made;
   } finally {

@@ -3,7 +3,7 @@
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 // Columns are the camera's right, up and backward directions in the world.
-function axes([yaw, pitch, roll]) {
+export function axes([yaw, pitch, roll]) {
   const [a, b, c] = [yaw, pitch, roll].map(Math.cos),
     [d, e, f] = [yaw, pitch, roll].map(Math.sin);
   return [
@@ -109,8 +109,11 @@ export function solve({ known, image, focal }) {
   const edges = known.filter((p) => p.edge).length,
     // An edge fixes a pixel in one direction, a point in two.
     n = known.length - edges / 2;
-  if (n < 4)
-    throw Error("Give at least 4 known points. Two edges count as one point");
+  // One more than the camera needs, so that a wrong point can show up.
+  if (n < (focal ? 3.5 : 4))
+    throw Error(
+      "Give at least 4 known points, or 3 and an edge if focal is given. Two edges count as one point",
+    );
   const spots = known.flatMap((p) => p.edge ?? [p.world]),
     middle = [0, 1, 2].map(
       (i) => spots.reduce((s, p) => s + p[i], 0) / spots.length,
@@ -155,7 +158,10 @@ export function solve({ known, image, focal }) {
   );
   const turn = 2 * Math.PI;
   best.cam[3] -= turn * Math.round(best.cam[3] / turn);
-  return { cam: best.cam, error: level(best.cost), free, rival: rival?.cam };
+  return {
+    ...{ cam: best.cam, error: level(best.cost), free, rival: rival?.cam },
+    few: n < 4,
+  };
 }
 // Where the line of sight through a pixel meets a plane.
 export function locate(cam, [u, v], { point, normal }, image) {
@@ -309,6 +315,10 @@ function print(r) {
   }
   if (!r.checks.length)
     console.log("No check points given. A good fit alone does not prove this.");
+  if (r.few)
+    console.log(
+      "Only just enough points, so a small fit error proves little. Add a check.",
+    );
   if (r.rival)
     console.log(
       "WARNING: a camera at " +
@@ -347,7 +357,8 @@ Pixels are counted from the top left:
 known    4 or more points that are not on one line, measured on the real thing
          and not read from the model. An edge is any straight line between two
          known places that passes through the pixel, for when a corner is hidden
-         or blurred. Two edges count as one point
+         or blurred. Two edges count as one point. With focal, 3 points and
+         an edge are enough
 check    known points left out of the solve, so they show whether to trust it
 measure  a size, given the plane that both pixels lie on, because one photo
          cannot give depth
