@@ -1,8 +1,16 @@
 import { build, context } from "esbuild";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 const dev = process.argv.includes("--dev");
+// Each page becomes one file that opens offline.
+const pages = [
+  { entry: "src/room.js", html: "src/index.html", out: "Living-Room.html" },
+  {
+    entry: "src/container/main.js",
+    html: "src/container/index.html",
+    out: "Container.html",
+  },
+];
 const options = {
-  entryPoints: ["src/room.js"],
   bundle: true,
   loader: { ".jpg": "dataurl", ".webp": "dataurl", ".bin": "binary" },
   format: "iife",
@@ -13,7 +21,11 @@ if (dev) {
   const ctx = await context({
     ...options,
     write: false,
-    outfile: "src/app.js",
+    entryPoints: [
+      { in: pages[0].entry, out: "app" },
+      { in: pages[1].entry, out: "container/app" },
+    ],
+    outdir: "src",
     sourcemap: "inline",
   });
   await ctx.watch();
@@ -23,14 +35,30 @@ if (dev) {
     servedir: "src",
   });
   console.log("Room ready at http://127.0.0.1:" + port);
+  console.log(`Container ready at http://127.0.0.1:${port}/container/`);
 } else {
-  const result = await build({ ...options, write: false });
-  const html = await readFile("src/index.html", "utf8");
   const license = await readFile("node_modules/three/LICENSE", "utf8");
-  const inline =
-    "<script>/*" + license + "*/\n" + result.outputFiles[0].text + "</script>";
-  const output = html.replace(/<script src="app.js"><\/script>/, () => inline);
-  if (output === html) throw Error("Missing script tag in template");
   await mkdir("dist", { recursive: true });
-  await writeFile("dist/Living-Room.html", output);
+  await Promise.all(
+    pages.map(async ({ entry, html, out }) => {
+      const result = await build({
+        ...options,
+        entryPoints: [entry],
+        write: false,
+      });
+      const page = await readFile(html, "utf8");
+      const inline =
+        "<script>/*" +
+        license +
+        "*/\n" +
+        result.outputFiles[0].text +
+        "</script>";
+      const output = page.replace(
+        /<script src="app.js"><\/script>/,
+        () => inline,
+      );
+      if (output === page) throw Error("Missing script tag in " + html);
+      await writeFile("dist/" + out, output);
+    }),
+  );
 }

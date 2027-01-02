@@ -4,6 +4,10 @@ A first-person reconstruction from 2326.mp4 and nine still photographs. The hall
 
 ![Room](preview.jpg)
 
+## Shipping container
+
+A second page models a 40 ft high-cube container on a farm, to try out siding, paint and a chicken coop conversion, with estimates of the materials. Open dist/Container.html after a build, or /container/ on the published site. See [the container](docs/container.md) for its sizes, where they come from and how to add an option.
+
 ## Development
 
 Use Node 22 or 24 and npm. Run these commands from the project root.

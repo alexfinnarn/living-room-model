@@ -2,7 +2,7 @@
 
 ## Source and references
 
-Edit src and build.js, then rebuild dist. Keep source video and additional calibration photographs out of version control unless explicitly authorized. Preserve the nine approved WebP stills in references/. Document measured dimensions separately from estimates in src/dimensions.js and README.md.
+Edit src and build.js, then rebuild dist. Keep source video and additional calibration photographs out of version control unless explicitly authorized. Preserve the nine approved WebP stills in references/. Document measured dimensions separately from estimates in src/dimensions.js and README.md, and for the container in src/container/dimensions.js and docs/container.md.
 
 ## Verification
 

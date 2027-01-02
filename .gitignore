@@ -7,5 +7,6 @@ references/*
 *.mp4
 *.mov
 src/app.js
+src/container/app.js
 /.codex-attachments/
 browser-captures/

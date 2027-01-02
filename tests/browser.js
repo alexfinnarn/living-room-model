@@ -1,7 +1,8 @@
 // End-to-end headless Chrome test for the built offline bundle (dist/Living-Room.html).
 // Verifies startup, baked lightmap attachment, zero console/runtime errors, zero
 // external network requests, HUD toggle + modifier-key guard, all five views,
-// keyboard walking + stop-on-release, and mobile touch controls.
+// keyboard walking + stop-on-release, and mobile touch controls. Then opens
+// dist/Container.html and checks its views, options and phone layout.
 //
 // Usage:
 //   npm run test:browser
@@ -435,6 +436,96 @@ function meanAbsDiff(a, b) {
   return total / a.length;
 }
 
+async function checkContainer(browser, url, outDir) {
+  await browser.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await browser.send("Emulation.setDeviceMetricsOverride", DESKTOP);
+  await browser.send("Page.navigate", { url });
+  const deadline = Date.now() + 90_000;
+  while (
+    !(await browser
+      .run(
+        `location.pathname === "/Container.html" && document.readyState === "complete" && !document.querySelector("output")`,
+      )
+      .catch(() => false))
+  ) {
+    if (browser.errors.length)
+      throw Error("Container page errors:\n" + browser.errors.join("\n"));
+    if (Date.now() > deadline)
+      throw Error("Timed out waiting for the container to finish rendering.");
+    await pause(200);
+  }
+  const look = async (name) => {
+    await browser.waitFrames(2, 150);
+    const png = await browser.capturePng();
+    if (outDir)
+      await writeFile(
+        join(outDir, `container-${name}.png`),
+        Buffer.from(png, "base64"),
+      );
+    return browser.sampleThumbnail(png);
+  };
+  const views = [];
+  for (let i = 1; i <= 5; i++) {
+    await browser.pressKey(String(i));
+    const seen = await look(`view-${i}`);
+    assert.ok(seen.stdDev > 8, `Container view ${i} looks blank`);
+    for (const other of views)
+      assert.ok(meanAbsDiff(seen.rgb, other.rgb) > 6, `View ${i} repeats`);
+    views.push(seen);
+  }
+  console.log("PASS container: 5 distinct views");
+
+  // Each option changes the picture, and the address names the combination.
+  await browser.pressKey("3");
+  const pick = (value) =>
+    browser.run(`document.querySelector('[data-value="${value}"]').click()`);
+  let last = await look("today");
+  const first = last;
+  for (const value of ["paint", "green", "vinyl", "vertical", "on", "sunny"]) {
+    await pick(value);
+    const next = await look(value);
+    assert.ok(
+      meanAbsDiff(next.rgb, last.rgb) > 0.3,
+      `Choosing ${value} changed nothing`,
+    );
+    last = next;
+  }
+  assert.equal(
+    await browser.run("location.hash"),
+    "#finish=vinyl&color=green&boards=vertical&coop=on&light=sunny",
+  );
+  assert.match(
+    await browser.run('document.querySelector("#options p").innerText'),
+    /reflects about 13% of light[^]*squares[^]*J-channel/,
+  );
+  for (const value of ["none", "white", "lap", "off", "cloudy"])
+    await pick(value);
+  const back = await look("today-again");
+  assert.ok(
+    meanAbsDiff(back.rgb, first.rgb) < 0.05,
+    "Switching everything off should bring today's container back",
+  );
+  console.log(
+    "PASS container: options change the picture and switch off again",
+  );
+
+  await browser.send("Emulation.setDeviceMetricsOverride", MOBILE);
+  await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await browser.waitFrames(2, 150);
+  await browser.run(`document.querySelector("#toggle").click()`);
+  // This choice shows every row.
+  await pick("vinyl");
+  const sizes = await browser.run(
+    `[...document.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return { name: b.textContent, w: r.width, h: r.height, left: r.left, right: r.right }; })`,
+  );
+  for (const { name, w, h, left, right } of sizes) {
+    assert.ok(w >= 44 && h >= 44, `Button ${name} is too small: ${w}x${h}`);
+    assert.ok(left >= 0 && right <= 390, `Button ${name} is off the screen`);
+  }
+  await look("phone");
+  console.log(`PASS container: ${sizes.length} buttons fit a phone`);
+}
+
 async function main() {
   const started = Date.now();
   const outDir = parseOutDir(process.argv.slice(2));
@@ -442,7 +533,8 @@ async function main() {
   if (!existsSync(distFile)) {
     throw Error("Missing dist/Living-Room.html. Run npm run build first.");
   }
-  const html = await readFile(distFile);
+  const html = await readFile(distFile),
+    containerHtml = await readFile(resolve("dist/Container.html"));
   if (outDir) await mkdir(outDir, { recursive: true });
 
   const server = createServer((req, res) => {
@@ -450,6 +542,11 @@ async function main() {
     if (pathname === "/" || pathname === "/Living-Room.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(html);
+      return;
+    }
+    if (pathname === "/Container.html") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(containerHtml);
       return;
     }
     res.writeHead(404).end();
@@ -625,6 +722,8 @@ async function main() {
     console.log(
       `PASS mobile touch controls (390x844, diff=${touchDiff.toFixed(2)})`,
     );
+
+    await checkContainer(browser, url + "Container.html", outDir);
 
     assert.deepEqual(
       browser.staleWarnings,

@@ -333,6 +333,21 @@ Added to the build skill at Alex's request, for the shipping container. This is 
 | Phone controls, in [blockout](../.agents/skills/build-3d-scene/references/blockout.md#movement-and-phones) | From the room, where the first buttons were too small on Alex's phone |
 | `scene shoot` and `scene walk` open pages that load as modules, and take a `query` for the address | The trial failed without the first. Both now work there, and the living room still opens |
 
+### First real use of the build skill · 1 January 2027
+
+The [shipping container](../docs/container.md), built by the agent that wrote the skill, from ten photos and two videos. One run by its own author cannot show that the skill helps others. It does show where the skill fell short.
+
+**What worked.** The standard size gave enough known corners to solve every outside photo, and three of them agreed on the lens to within 2%. Comparing renders from the same places found a door 10 cm too wide. The advice to keep today's state separate made every option easy to switch off.
+
+| Kink | Proposed fix |
+| --- | --- |
+| Once a camera was solved, flattening whole walls to true scale was the most useful step. It gave both the sizes and the wall pictures, and nothing in the skill does it. `scene straighten` needs points picked by hand | Add `scene flatten`, which takes a solved camera and a plane |
+| `scene measure` asks for 4 points even when the lens is already known, when 3 would do. Two photos needed extra points | Accept 3 when `focal` is given |
+| Getting frames out of a video needed a script, because ffmpeg was not installed | Add a command, or say what each system already has |
+| Anything that stands out from a wall looks shifted in a flattened picture, in opposite directions from each side. Two photos give its true place and how far it stands out | Add to photos and measurements |
+| A blue sky used as the light turned every shaded wall blue | Say so in the outdoor guide |
+| Sunlight passed through one-sided walls into the building | Say to set shadows to both sides |
+
 ### Ideas waiting for a reason
 
 From the SceneAnything paper and OpenSceneAnything, an independent copy of its method. The paper's [supplement](https://research.nvidia.com/labs/rtr/project/sceneanything/supplementary.pdf) says nothing about cloth. NVIDIA's page shows a kitchen, a gym and a lobby with Blender files, but three indoor scenes, two of a library and that lobby, are left out of its main score table because the rival methods failed on them. The copy has not run unattended on real video. Before any agent used version 3, it gained a short paragraph on blind comparison, a sentence on turning video, and a way to place objects from where they touch the floor, which both stand agents had worked out for themselves. The rest waits until a run shows the need.
