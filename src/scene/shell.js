@@ -125,14 +125,14 @@ export function buildShell(ctx) {
   addCylinder(right, 0.56, 2.083, 0.039, 0.077, 0.06, white).rotation.x =
     HALF_PI;
 
-  function windowBlind(parent, x, w, bottom) {
+  function windowBlind(parent, x, w, bottom, sill = 0.19) {
     const grp = addGroup(parent, 0, 0, 0);
     grp.scale.y = Math.min(1, (ceilingY - 0.115) / 2.24);
     addBox(grp, x, 1.33, 0.034, w, 1.69, 0.055, "#131b24");
     for (const s of [-1, 1])
       addBox(grp, x + (s * w) / 2, 1.33, 0.08, 0.068, 1.77, 0.098, white);
     addBox(grp, x, 2.2, 0.088, w + 0.14, 0.077, 0.14, white);
-    addBox(grp, x, 0.485, 0.096, w + 0.18, 0.069, 0.19, white);
+    addBox(grp, x, 0.485, sill / 2 + 0.001, w + 0.18, 0.069, sill, white);
     for (let y = 2.15; y > bottom; y -= 0.032)
       addBox(grp, x, y, 0.09, w - 0.062, 0.031, 0.025, "#b2aca7").rotation.x =
         -0.52;
@@ -147,7 +147,8 @@ export function buildShell(ctx) {
         white,
       );
   }
-  windowBlind(back, 0.81, 1.74, 0.61);
+  // Hidden behind the couch, so how far this sill comes out is a guess.
+  windowBlind(back, 0.81, 1.74, 0.61, 0.11);
   windowBlind(left, 0.53, 1.085, 0.925);
 
   // Entry door, fanlight, light switch, and doormat.

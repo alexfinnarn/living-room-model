@@ -28,6 +28,7 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 - src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
 - tools/bake/ traces the light. Its server.js sends bake.js to the browser and saves the result. src/baked holds the result, and src/lightmap.js attaches it to the scene.
 - tools/cloth/garments.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
+- src/cat-furniture.js draws cat furniture to try out, such as a [ramp behind the couch](docs/cat-furniture.md). It is not part of the baked room.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
 - tools/build.js bundles assets and Three.js with esbuild. dist is generated.
 - Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
@@ -42,6 +43,16 @@ Units are metres. The floor origin is the room centre. Y points up, the sectiona
 - Length from TV to sectional, 13 ft (3.9624 m).
 - Floor to ceiling, 87 in (2.2098 m).
 - TV diagonal, 55 in. The active panel assumes 16:9. The bezel is estimated.
+
+### Sectional and end table · reported measurements
+
+Along the window wall, from the corner with the right wall.
+
+- End of the sectional, 107 in (2.7178 m).
+- End of the end table, 129 in (3.2766 m). It is 20 in (0.508 m) wide, which leaves 2 in between the two.
+- Gap behind the sectional, at least 5 in (0.127 m).
+
+The layout of its cushions follows references 2329 and 2330 and calibration photos 2347 and 2350. Where the seams fall is estimated. The coffee table moved 6 cm toward the TV to clear it, and the depth of the window sill behind it is a guess.
 
 ### Music room · reported measurements
 
@@ -84,6 +95,7 @@ Update furniture geometry and addObstacle() footprints together, then bake again
 - [Baking the light](docs/baking.md)
 - [Earlier SDF lighting, equations and known limitations](docs/sdf-lighting.md)
 - [Editing an object and verifying all five views](docs/editing.md)
+- [Cat furniture to try out](docs/cat-furniture.md)
 - [Techniques for improving fidelity](docs/fidelity-techniques.md)
 - Skills for [building](.agents/skills/build-3d-scene/SKILL.md) and [refining](.agents/skills/refine-3d-scene/SKILL.md) a 3D scene, and [the experiments that test them](plans/04-refine-3d-scene.md)
 - [Proposed work and acceptance checks](plans/README.md)

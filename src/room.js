@@ -1,6 +1,7 @@
 import { height as ceilingY, sx, sz } from "./dimensions.js";
 import { scene, loading, glossy, lit, views, free } from "./scene.js";
 import { applyLayout } from "./lightmap.js";
+import { ideas, materials, parse, show } from "./cat-furniture.js";
 import { scale } from "./baked/lightmap.json";
 import image_light from "./baked/lightmap.webp";
 import layout from "./baked/layout.bin";
@@ -45,7 +46,7 @@ function reflect() {
     eye = new T.CubeCamera(0.05, 20, target);
   eye.position.set(0, 1.2, 0);
   eye.update(renderer, scene);
-  for (const m of glossy) {
+  for (const m of [...glossy, ...materials]) {
     m.envMap = target.texture;
     m.needsUpdate = true;
   }
@@ -67,6 +68,27 @@ function jump(i) {
     .forEach((v, j) => v.classList.toggle("on", i === j));
 }
 jump(0);
+// Cat furniture to try out. The address names the idea, so it can be shared.
+function choose(idea) {
+  show(scene, idea);
+  for (const b of document.querySelectorAll("[data-cat]")) {
+    b.classList.toggle("on", b.dataset.cat === idea);
+    b.setAttribute("aria-pressed", b.dataset.cat === idea);
+  }
+  $("#note").hidden = idea === "none";
+  dirty = true;
+}
+for (const [idea, { name }] of Object.entries(ideas)) {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.dataset.cat = idea;
+  b.onclick = () => {
+    history.replaceState(null, "", idea === "none" ? "#" : "#cat=" + idea);
+    choose(idea);
+  };
+  $("#cat").append(b);
+}
+onhashchange = () => choose(parse(location.hash.slice(1)));
 document
   .querySelectorAll("nav button")
   .forEach((v, i) => (v.onclick = () => jump(i)));
@@ -150,6 +172,8 @@ Promise.all([renderer.init(), illuminate(), loaded])
     onresize = resize;
     resize();
     reflect();
+    // After the reflection, so that nothing new appears in it.
+    onhashchange();
     frame(0);
     $("output").remove();
   })
