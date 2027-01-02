@@ -96,6 +96,7 @@ Update furniture geometry and addObstacle() footprints together, then bake again
 - [Earlier SDF lighting, equations and known limitations](docs/sdf-lighting.md)
 - [Editing an object and verifying all five views](docs/editing.md)
 - [Cat furniture to try out](docs/cat-furniture.md)
+- [Testing a model by using it](docs/testing-with-model-users.md), shared with the shipping container project
 - [Techniques for improving fidelity](docs/fidelity-techniques.md)
 - Skills for [building](.agents/skills/build-3d-scene/SKILL.md) and [refining](.agents/skills/refine-3d-scene/SKILL.md) a 3D scene, and [the experiments that test them](plans/04-refine-3d-scene.md)
 - [Proposed work and acceptance checks](plans/README.md)
