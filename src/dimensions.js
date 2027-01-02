@@ -29,9 +29,22 @@ export const endTable = { end: 129 * inch, width: 20 * inch };
 export const sx = width / 5.1,
   sz = length / 4.4;
 
-const diagonal = 55 * inch;
-export const tvWidth = (diagonal * 16) / Math.hypot(16, 9);
-export const tvHeight = (tvWidth * 9) / 16;
+// The diagonal was reported and the panel is taken to be 16:9. Everything else
+// is an estimate. x, z and depth are in plan units, and the rest is in metres.
+// x, y and z are the centre of the bezel, which adds `frame` to the panel's width
+// and height. The panel sits `raise` above that centre.
+const diagonal = 55 * inch,
+  panel = (diagonal * 16) / Math.hypot(16, 9);
+export const tv = {
+  x: -0.114,
+  y: 1.012,
+  z: 1.974,
+  width: panel,
+  height: (panel * 9) / 16,
+  frame: 0.024,
+  depth: 0.056,
+  raise: 0.002,
+};
 
 // --- Shared wall hardware ---
 // Coat hook rail on the front (TV) wall in local coordinates. X is in plan

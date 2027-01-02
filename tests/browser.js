@@ -15,6 +15,7 @@ import { createServer } from "node:http";
 import { connect as tcpConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { mediaStand, sx, sz } from "../src/dimensions.js";
 
 const VIEW_SLUGS = ["entry", "guitar", "tv", "low", "hall"];
 const DESKTOP = {
@@ -625,6 +626,48 @@ async function main() {
     );
     console.log(
       `PASS keyboard walk (diff=${walkDiff.toFixed(2)}, drift after release=${drift.toFixed(2)})`,
+    );
+
+    // Furniture stops the plain viewer, who goes by footprints and not by the
+    // drawn shapes that stop a character. From the TV view, straight ahead leads
+    // into the media stand.
+    await browser.pressKey("3");
+    await browser.waitFrames(2, 150);
+    const viewerAt = async () =>
+        (await browser.run(`document.querySelector("canvas").dataset.at`))
+          .split(" ")
+          .map(Number),
+      setOff = await viewerAt(),
+      // 128 mm is the clearance in src/scene.js.
+      barrier = mediaStand.z * sz - mediaStand.depth / 2 - 0.128;
+    let blocked, last;
+    await browser.dispatchKey("w", "keyDown");
+    try {
+      blocked = await until("the viewer should be stopped", async () => {
+        await browser.waitFrames(5, 100);
+        const at = await viewerAt(),
+          still = last && at.every((v, i) => v === last[i]);
+        last = at;
+        return still && Math.hypot(at[0] - setOff[0], at[2] - setOff[2]) > 0.25
+          ? at
+          : false;
+      });
+    } finally {
+      await browser.dispatchKey("w", "keyUp");
+    }
+    const spare = barrier - blocked[2];
+    // A slow frame moves the viewer up to 8 cm, and one that would not fit is
+    // skipped.
+    assert.ok(
+      spare > -0.002 && spare < 0.08,
+      `Stopped ${spare.toFixed(3)} m short of the media stand's limit`,
+    );
+    assert.ok(
+      Math.abs(blocked[0] - mediaStand.x * sx) < mediaStand.width / 2 + 0.128,
+      `Stopped beside the media stand, at ${blocked}`,
+    );
+    console.log(
+      `PASS the media stand stops the viewer (${(spare * 100).toFixed(1)} cm spare)`,
     );
 
     // Mobile viewport and touch controls.

@@ -7,7 +7,7 @@ Use this as an exercise in a working branch. The example leaves the checked-in s
 1. Find `scratchingPost` in [dimensions.js](../src/dimensions.js). Its centre is at plan X = 1.85, Z = 1.6. Moving it 10 cm toward the room centre along X gives `1.85 - 0.10 / sx`, approximately 1.728. Keep Z unchanged.
 2. The mesh and the `addObstacle()` footprint in [src/scene/floor-details.js](../src/scene/floor-details.js) both read that entry, so nothing else needs the new position. The footprint uses **full** width and depth. The helper halves them for collision checks. The camera adds another 0.128 m of clearance on each side.
 3. For an object whose numbers are written in place, update its mesh group and its `addObstacle()` call together in the corresponding `src/scene/*.js` module.
-4. [tests/dimensions.test.js](../tests/dimensions.test.js) checks the scratching post footprint and key clearances. For another object add checks like these so future edits cannot silently block walkways.
+4. [tests/dimensions.test.js](../tests/dimensions.test.js) checks the scratching post footprint and key clearances. [placement.test.js](../tests/placement.test.js) moves the post 10 cm in a copy of the scene and checks that the model and footprint move together. For another object add checks like these so future edits cannot silently block walkways.
 5. [Bake the light again](baking.md) with `npm run bake`. Until then the old shadow stays where it was and `npm test` reports that the scene changed after the bake.
 6. Rebuild and inspect the Hall view. Walk toward the post, slide past its sides and check the gap between the base, register and side table. Look for an abandoned dark patch at the old position.
 

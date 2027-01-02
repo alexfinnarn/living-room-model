@@ -184,6 +184,11 @@ function frame(now) {
     if (!play.who) {
       cam.position.set(x * sx, eye, z * sz);
       cam.rotation.set(pitch, yaw, 0, "YXZ");
+      // Where the viewer is, in metres, as src/play writes it for characters.
+      renderer.domElement.dataset.at = cam.position
+        .toArray()
+        .map((v) => v.toFixed(3))
+        .join(" ");
     }
     renderer.render(scene, cam);
     play.hud.drew(dt);

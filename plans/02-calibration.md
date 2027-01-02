@@ -1,6 +1,6 @@
 # 02 · Geometry and calibration
 
-> Status on 2 January 2027: the scratching post shares one record. The move test, the TV and most of the measurements are left.
+> Status on 2 January 2027: the scratching post and the TV each have one record, and tests check both. The guitar's scale test and most of the measurements are left.
 
 ## Reduce placement drift
 
@@ -8,8 +8,8 @@ Baked light replaced the distance fields, so the shadow follows the visible mesh
 
 - [x] Give the scratching post a named record with its position and sizes, and derive the model and the footprint from it (ee18e83, `scratchingPost` in [dimensions.js](../src/dimensions.js)). Its materials stay with the builder.
 - [x] Do the same for the ottoman, coffee table and media stand.
-- [ ] Test a 10 cm move. Verify that the rendered centre and the collision boundary move the same physical amount, then restore the original position. Tests already check the post's place and size, and that a moved object makes the baked light stale.
-- [ ] Give the TV a record too. Its size comes from dimensions.js, but its position is written in [media-wall.js](../src/scene/media-wall.js) and its height again in a test. Check the visible rectangle after world transforms, its diagonal, the estimated bezel and its proximity to the stand. Keep the stand as a separate collider.
+- [x] Test a 10 cm move along each axis. The model, its footprint and the place where a viewer stops all move by the same amount, and nothing else moves ([placement.test.js](../tests/placement.test.js)). The move is made in a copy of the scene, so the post stays where it is.
+- [x] Give the TV a record too (`tv` in dimensions.js). The same test checks the visible rectangle after world transforms, its diagonal, the estimated bezel and its gap above the stand, and that the stand is the only collider there. The neck's height and the metal foot still have their own numbers in [media-wall.js](../src/scene/media-wall.js).
 - [ ] Test the guitar's 643 mm scale length, which is only a comment in [entry.js](../src/scene/entry.js).
 
 Moving the edge falloff into metres is obsolete, because the masks it belonged to are gone.

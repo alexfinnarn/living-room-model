@@ -1,12 +1,5 @@
 import * as T from "three/webgpu";
-import {
-  sx,
-  sz,
-  tvWidth,
-  tvHeight,
-  mediaStand,
-  entryHooks,
-} from "../dimensions.js";
+import { sx, sz, tv, mediaStand, entryHooks } from "../dimensions.js";
 import shape_hoodie from "../cloth/hoodie.bin";
 import shape_puffer from "../cloth/puffer.bin";
 import shape_shell from "../cloth/shell.bin";
@@ -258,24 +251,34 @@ export function buildMediaWall(ctx, walls) {
   // Sloping metal foot, bezel, glossy screen, and neck of the TV.
   addBox(media, 0, 0.622, 0.0375, 0.43, 0.006, 0.11, "#737378").rotation.x =
     0.6;
+  const tvX = -tv.x,
+    tvOut = 2.2 - tv.z;
   addBox(
     front,
-    0.114,
-    1.012,
-    0.226,
-    (tvWidth + 0.024) / sx,
-    tvHeight + 0.024,
-    0.056,
+    tvX,
+    tv.y,
+    tvOut,
+    (tv.width + tv.frame) / sx,
+    tv.height + tv.frame,
+    tv.depth,
     black,
     0.017,
-  );
+  ).name = "TV bezel";
   const glass = new T.MeshStandardMaterial({
     color: "#08080b",
     roughness: 0.12,
   });
   glossy.push(glass);
-  addPlane(front, 0.114, 1.014, 0.256, tvWidth / sx, tvHeight, glass);
-  addBox(front, 0.114, 0.6375, 0.221, 0.152, 0.095, 0.042, black);
+  addPlane(
+    front,
+    tvX,
+    tv.y + tv.raise,
+    tvOut + tv.depth / 2 + 0.002,
+    tv.width / sx,
+    tv.height,
+    glass,
+  ).name = "TV screen";
+  addBox(front, tvX, 0.6375, tvOut - 0.005, 0.152, 0.095, 0.042, black);
 
   // Tall carton, figure-8 TV antenna, and coat hook rail.
   addBox(front, 0.887, 1.075, 0.092, 0.274, 0.97, 0.165, "#af8b5a");
