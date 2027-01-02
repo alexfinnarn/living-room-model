@@ -10,7 +10,7 @@ Run npm test and npm run build after changes. For visual changes inspect all fiv
 
 ## Ideas to try
 
-src/cat-furniture.js holds furniture that does not exist yet. Keep it out of src/scene.js, which is baked. tests/cat.test.js sends a model cat up it. Change her abilities only with a source, and update docs/cat-furniture.md.
+src/cat-furniture.js holds furniture that does not exist yet. Keep it out of src/scene.js, which is baked. tests/cat.test.js sends a model cat up it. Change her abilities only with a source, and update docs/cat-furniture.md. docs/testing-with-model-users.md explains the approach.
 
 ## Shell
 
