@@ -492,22 +492,27 @@ async function main() {
     await browser.waitFrames(2, 150);
     console.log("PASS startup (1280x800)");
 
+    // The hints fade by themselves, which would change pictures that should match.
+    await browser.run(
+      `document.head.insertAdjacentHTML("beforeend", "<style>#hud-hint { display: none }</style>")`,
+    );
+
     // HUD toggle + modifier-key shortcut guard (Meta=4, Ctrl=2).
     await browser.pressKey("h");
     assert.equal(
-      await browser.run(`document.body.classList.contains("hide")`),
+      await browser.run(`document.body.classList.contains("hud-off")`),
       true,
       "Pressing h should hide controls",
     );
     await browser.pressKey("h", 4);
     assert.equal(
-      await browser.run(`document.body.classList.contains("hide")`),
+      await browser.run(`document.body.classList.contains("hud-off")`),
       true,
       "Meta+H must not toggle controls",
     );
     await browser.pressKey("h", 2);
     assert.equal(
-      await browser.run(`document.body.classList.contains("hide")`),
+      await browser.run(`document.body.classList.contains("hud-off")`),
       true,
       "Ctrl+H must not toggle controls",
     );
@@ -518,12 +523,12 @@ async function main() {
     for (let i = 0; i < VIEW_SLUGS.length; i++) {
       await browser.pressKey(String(i + 1));
       const active = await browser.run(
-        `[...document.querySelectorAll("nav button")].findIndex((b) => b.classList.contains("on"))`,
+        `[...document.querySelectorAll("[data-view]")].findIndex((b) => b.classList.contains("active"))`,
       );
       assert.equal(
         active,
         i,
-        `Expected nav button ${i} active after pressing ${i + 1}`,
+        `Expected view ${i} active after pressing ${i + 1}`,
       );
       await browser.waitFrames(2, 150);
       const png = await browser.capturePng();
@@ -586,45 +591,99 @@ async function main() {
     await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
     await browser.pressKey("h");
     await browser.waitFrames(2, 150);
-    const touchButtons = await browser.run(
-      `[...document.querySelectorAll("[data-k]")].map((el) => {
-        const r = el.getBoundingClientRect();
-        return { key: el.dataset.k, w: r.width, h: r.height };
-      })`,
+    const sizes = await browser.run(
+      `[...document.querySelectorAll("#touch-stick, .touch-action, #btn-menu, #quick button, #menu button")].filter((b) => b.getClientRects().length).map((b) => { const r = b.getBoundingClientRect(); return { name: b.ariaLabel || b.textContent, w: r.width, h: r.height, left: r.left, right: r.right }; })`,
     );
-    assert.equal(touchButtons.length, 4, "Expected 4 touch direction buttons");
-    for (const btn of touchButtons) {
+    assert.ok(sizes.length >= 12, `Only ${sizes.length} controls`);
+    for (const { name, w, h, left, right } of sizes) {
+      assert.ok(w >= 44 && h >= 44, `${name} is too small: ${w}x${h}`);
       assert.ok(
-        btn.w >= 44 && btn.h >= 44,
-        `Touch button ${btn.key} is too small: ${btn.w}x${btn.h}`,
+        left >= 0 && right <= MOBILE.width,
+        `${name} is off the screen`,
       );
     }
+    console.log(`PASS ${sizes.length} controls fit a phone`);
+
+    // The thumbstick moves the viewer, and then each character.
+    const look = async (name) => {
+        await browser.waitFrames(2, 150);
+        const png = await browser.capturePng();
+        if (outDir)
+          await writeFile(
+            join(outDir, `${name}.png`),
+            Buffer.from(png, "base64"),
+          );
+        return browser.sampleThumbnail(png);
+      },
+      stick = (type, y) =>
+        browser.run(`(() => {
+          const pad = document.querySelector("#touch-stick"), r = pad.getBoundingClientRect();
+          pad.setPointerCapture = () => {};
+          pad.dispatchEvent(new PointerEvent("${type}", { pointerId: 9, pointerType: "touch", button: 0, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + ${y} }));
+        })()`);
     await browser.pressKey("1");
-    await browser.waitFrames(2, 150);
-    const touchBefore = await browser.sampleThumbnail(
-      await browser.capturePng(),
+    await browser.pressKey("p");
+    await browser.run(
+      `document.querySelector('#quick-cat [data-value="behind"]').click()`,
     );
-    await browser.run(`(() => {
-      const btn = document.querySelector('[data-k="w"]');
-      btn.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, bubbles: true }));
-    })()`);
+    for (const who of ["", "human", "cat"]) {
+      const name = who || "viewer";
+      await browser.run(
+        `document.querySelector('#quick-as [data-value="${who}"]').click()`,
+      );
+      await pause(500);
+      assert.equal(
+        await browser.run("location.hash"),
+        "#cat=behind" + (who && "&as=" + who),
+      );
+      const from = await look(`as-${name}`),
+        where = () =>
+          browser.run(`document.querySelector("canvas").dataset.at`),
+        start = (await where())?.split(" ").map(Number);
+      await stick("pointerdown", -40);
+      await pause(700);
+      const rate = await browser.run(
+        `document.querySelector("#hud-fps").textContent`,
+      );
+      await stick("pointerup", -40);
+      await pause(900);
+      const to = await look(`as-${name}-moved`),
+        moved = meanAbsDiff(from.rgb, to.rgb);
+      assert.ok(moved > 1, `${name} did not move (diff=${moved.toFixed(2)})`);
+      if (who) {
+        // The camera alone also changes the picture, so check the distance.
+        const end = (await where()).split(" ").map(Number),
+          far = Math.hypot(end[0] - start[0], end[2] - start[2]);
+        assert.ok(far > 0.25, `${name} only went ${far.toFixed(2)} m`);
+      }
+      await pause(500);
+      const rest = await look(`as-${name}-rest`);
+      assert.equal(meanAbsDiff(to.rgb, rest.rgb), 0, `${name} keeps moving`);
+      console.log(
+        `PASS ${name} moves with the thumbstick (diff=${moved.toFixed(2)}, ${rate}) and stops`,
+      );
+    }
+
+    // A person puts their feet up, and gets up again to walk.
+    await browser.run(`location.hash = "#as=human"`);
     await pause(600);
-    await browser.run(`(() => {
-      const btn = document.querySelector('[data-k="w"]');
-      btn.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1, bubbles: true }));
-    })()`);
-    await browser.waitFrames(2, 150);
-    const touchAfter = await browser.sampleThumbnail(
-      await browser.capturePng(),
+    await browser.pressKey("r");
+    await pause(1600);
+    await look("sitting");
+    const sitting = await browser.run(
+      `document.querySelector("canvas").dataset.at`,
     );
-    const touchDiff = meanAbsDiff(touchBefore.rgb, touchAfter.rgb);
-    assert.ok(
-      touchDiff > 1.0,
-      `Holding touch W button should move the camera (diff=${touchDiff.toFixed(2)})`,
+    assert.match(
+      await browser.run(`document.querySelector("#hud-hint").textContent`),
+      /Feet up at (19|20) in, seat at 2\d in, leaning back/,
     );
-    console.log(
-      `PASS mobile touch controls (390x844, diff=${touchDiff.toFixed(2)})`,
+    await browser.pressKey("r");
+    await pause(1200);
+    assert.notEqual(
+      await browser.run(`document.querySelector("canvas").dataset.at`),
+      sitting,
     );
+    console.log("PASS a person lounges on the couch and gets up");
 
     assert.deepEqual(
       browser.staleWarnings,
