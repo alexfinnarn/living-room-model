@@ -60,6 +60,19 @@ Use the [development page](http://127.0.0.1:5173) and reopen the generated HTML 
 
 Check movement with WASD, simultaneous forward and sideways input, drag look and Q/E camera height. Inspect the console for errors. On touch devices check that releasing a direction button stops walking.
 
-GitHub runs `npm run format:check`, `npm test`, `npm run build` and `npm run test:browser` on every pull request and on pushes to `main`, uploading the five captured PNGs as an artifact. A push to `main` that passes is then published to GitHub Pages. It cannot bake, because that needs WebGPU, so commit src/baked along with the change that needed it. To fix formatting, run Prettier on the files that `npm run format:check` lists.
+GitHub runs `npm run format:check`, `npm test`, `npm run build`, `npm run test:browser` and `npm run views` on every pull request and on pushes to `main`, uploading the five captured PNGs as an artifact. A push to `main` that passes is then published to GitHub Pages. It cannot bake, because that needs WebGPU, so commit src/baked along with the change that needed it. To fix formatting, run Prettier on the files that `npm run format:check` lists.
 
 The unit tests (`npm test`) check dimensions, clearances, support/hover gaps, walkability, cloth, coat stand, quilt and lightmap freshness without a browser. `npm run test:browser` runs the built `dist/Living-Room.html` in headless Chrome to verify startup, zero errors or external requests, HUD toggle and modifier-key guards, all five preset views, keyboard walking and mobile touch controls. Record browser, rendering backend and viewport with visual results. A rendered screenshot alone cannot establish physical accuracy.
+
+## Compare pictures before and after
+
+`npm run views` draws the five views and compares them with saved pictures. Use it to see whether a change touched anything you did not mean to touch. Run `npx playwright install chromium` once first.
+
+1. Before the change, run `npm run build` and `npm run views:save`. Your pictures stay in `browser-captures/`, which Git ignores.
+2. Make the change, then run `npm run build` and `npm run views`. For each view that differs, `browser-captures/views-results` holds the saved picture, the new one and one that marks the difference.
+
+GitHub compares against its own set in `tests/views`, because computers draw slightly differently. If you meant the change, that check fails once and offers new pictures. Look at them, replace the old set and commit:
+
+```sh
+gh run download <run id> --name saved-views --dir tests/views
+```

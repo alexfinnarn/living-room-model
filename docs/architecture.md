@@ -23,7 +23,7 @@ How the codebase is organized, how data flows from source files to the offline H
 | `src/lightmap.js` | Delta/gzip UV1 layout packer/applier and `signature()` stale-light detector |
 | `tools/bake/` | Local HTTP server and WebGPU ray-traced radiosity baker writing `src/baked/*` |
 | `tools/cloth/garments.js`, `tools/cloth/hoodie.js` | Offline cloth simulations writing `src/cloth/*.bin` and `src/hoodie.json` |
-| `tests/` | Node unit and BVH geometry tests (`npm test`) plus headless Chrome e2e test (`tests/browser.js`, `npm run test:browser`) |
+| `tests/` | Node unit and BVH geometry tests (`npm test`) plus headless Chrome e2e test (`tests/browser.js`, `npm run test:browser`) and Playwright picture comparison (`tests/views.spec.js`, `npm run views`) |
 | `docs/`, `plans/` | Documentation, calibration notes, and experiment plans |
 | `.agents/skills/` | `build-3d-scene` and `refine-3d-scene` skills and `scene` CLI (symlinked at `.claude/skills`) |
 

@@ -20,6 +20,8 @@ renderer.toneMapping = T.AgXToneMapping;
 renderer.toneMappingExposure = 2.8;
 let dirty = true;
 loading.onProgress = () => (dirty = true);
+loading.onError = (url) =>
+  console.error("An image did not load: " + url.slice(0, 80));
 // What dark surfaces, and everything the baked light does not know, reflect.
 const mirror = new T.CubeRenderTarget(256, { type: T.HalfFloatType });
 const loaded = new Promise((done) => (loading.onLoad = done));
@@ -198,6 +200,10 @@ function frame(now) {
 }
 Promise.all([renderer.init(), illuminate(), loaded])
   .then(() => {
+    // What is drawing, for the tests. WebGL looks slightly different.
+    renderer.domElement.dataset.backend = renderer.backend.isWebGPUBackend
+      ? "webgpu"
+      : "webgl";
     onresize = resize;
     resize();
     reflect();
