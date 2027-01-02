@@ -538,6 +538,27 @@ async function main() {
     );
     console.log("PASS HUD toggle and modifier-key guard");
 
+    // Clicking the menu backdrop closes the menu.
+    await browser.pressKey("Escape");
+    await pause(100);
+    assert.equal(
+      await browser.run(
+        `document.querySelector("#menu").classList.contains("hidden")`,
+      ),
+      false,
+      "Escape should open the menu",
+    );
+    await browser.run(`document.querySelector("#menu").click()`);
+    await pause(100);
+    assert.equal(
+      await browser.run(
+        `document.querySelector("#menu").classList.contains("hidden")`,
+      ),
+      true,
+      "Clicking the menu backdrop should close the menu",
+    );
+    console.log("PASS menu backdrop dismiss");
+
     // Capture and verify all five preset views.
     const views = [];
     for (let i = 0; i < VIEW_SLUGS.length; i++) {
@@ -622,6 +643,62 @@ async function main() {
         `${name} is off the screen`,
       );
     }
+    // Verify mobile HUD buttons are tall enough and carry visible labels.
+    const hudCheck = await browser.run(`(() => {
+      const btns = [...document.querySelectorAll("#btn-menu, #quick button")].filter(
+        (b) => b.offsetParent || b.getClientRects().length,
+      );
+      return btns.map((b) => {
+        const r = b.getBoundingClientRect();
+        const label = b.querySelector(".hud-label");
+        return {
+          name: b.ariaLabel || b.textContent,
+          h: r.height,
+          text: label ? label.textContent.trim() : "",
+          visible: label ? label.getBoundingClientRect().height > 0 : false,
+        };
+      });
+    })()`);
+    for (const { name, h, text, visible } of hudCheck) {
+      assert.ok(h >= 52, `HUD button ${name} is too short on mobile: ${h}`);
+      assert.ok(
+        visible && text.length > 0,
+        `HUD button ${name} lacks a visible label`,
+      );
+    }
+    // Expanded quick groups all fit cleanly inside 390px on mobile.
+    for (const [id, expected] of [
+      ["#quick-as", 3],
+      ["#quick-cat", 2],
+    ]) {
+      await browser.run(
+        `document.querySelector("${id}").classList.add("open")`,
+      );
+      const groupSizes = await browser.run(
+        `[...document.querySelectorAll("${id} button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { name: b.ariaLabel || b.textContent, w: r.width, h: r.height, left: r.left, right: r.right };
+        })`,
+      );
+      assert.equal(
+        groupSizes.length,
+        expected,
+        `Expected ${expected} buttons in ${id}`,
+      );
+      for (const { name, w, h, left, right } of groupSizes) {
+        assert.ok(
+          w >= 44 && h >= 52,
+          `Button ${name} in ${id} too small: ${w}x${h}`,
+        );
+        assert.ok(
+          left >= 0 && right <= MOBILE.width,
+          `Button ${name} in ${id} off screen: [${left}, ${right}]`,
+        );
+      }
+      await browser.run(
+        `document.querySelector("${id}").classList.remove("open")`,
+      );
+    }
     console.log(`PASS ${sizes.length} controls fit a phone`);
 
     // The thumbstick moves the viewer, and then each character.
@@ -683,6 +760,37 @@ async function main() {
         `PASS ${name} moves with the thumbstick (diff=${moved.toFixed(2)}, ${rate}) and stops`,
       );
     }
+
+    // In first-person view, D strafes sideways instead of turning in place.
+    await browser.run(
+      `document.querySelector('#quick-as [data-value="human"]').click()`,
+    );
+    await atRest("the person should stand still", () => look("pov-ready"));
+    await browser.run(`document.querySelector('[data-camera="pov"]').click()`);
+    await browser.waitFrames(2, 150);
+    const where = async () =>
+        (await browser.run(`document.querySelector("canvas").dataset.at`))
+          .split(" ")
+          .map(Number),
+      povBefore = await where();
+    let strafed = 0;
+    await browser.dispatchKey("d", "keyDown");
+    try {
+      strafed = await until(
+        "holding D in POV should strafe sideways",
+        async () => {
+          const at = await where(),
+            d = Math.hypot(at[0] - povBefore[0], at[2] - povBefore[2]);
+          return d > 0.25 ? d : false;
+        },
+      );
+    } finally {
+      await browser.dispatchKey("d", "keyUp");
+    }
+    console.log(`PASS POV strafe moves sideways (${strafed.toFixed(2)} m)`);
+    await browser.run(
+      `document.querySelector('[data-camera="chase"]').click()`,
+    );
 
     // A person puts their feet up, and gets up again to walk.
     await browser.run(`location.hash = "#as=human"`);

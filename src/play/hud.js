@@ -7,8 +7,11 @@ const arrows = {
   ...{ ArrowUp: "up", ArrowDown: "down" },
   ...{ ArrowLeft: "left", ArrowRight: "right" },
 };
-const icon = (name) =>
-  `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const icon = (name, caption) =>
+  `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>` +
+  (caption
+    ? `<span class="hud-label" aria-hidden="true">${caption}</span>`
+    : "");
 
 // groups: [{ id, label, key, pick, items: [{ value, label, icon }] }]. Each shows
 // what is on and unfolds to the rest. buttons: [{ id, label, key, icon, press }].
@@ -50,7 +53,12 @@ export function createHud({
     group.role = "group";
     group.ariaLabel = label;
     for (const item of items) {
-      const b = button(group, "", item.label, icon(item.icon));
+      const b = button(
+        group,
+        "",
+        item.label,
+        icon(item.icon, item.short ?? item.label),
+      );
       b.dataset.value = item.value;
       b.onclick = () => {
         pick(item.value);
@@ -87,8 +95,13 @@ export function createHud({
       true,
     );
   }
-  for (const { id, label, icon: name, press } of buttons) {
-    const b = button($("#quick"), "quick-button", label, icon(name));
+  for (const { id, label, short, icon: name, press } of buttons) {
+    const b = button(
+      $("#quick"),
+      "quick-button",
+      label,
+      icon(name, short ?? label),
+    );
     b.id = id;
     b.onclick = press;
   }
@@ -146,6 +159,10 @@ export function createHud({
   }
   $("#btn-menu").onclick = () => show(true);
   $("#menu-close").onclick = () => show(false);
+  menu.addEventListener("click", (e) => {
+    if (e.target === menu || e.target.classList.contains("menu-pane"))
+      show(false);
+  });
   views.forEach((name, i) => {
     const b = button(
       $("#menu-views"),
@@ -203,8 +220,19 @@ export function createHud({
   // Returns whether the key was one of these, so that it does nothing else.
   function press(e) {
     if (e.key === "Escape") show(!open);
-    else if (open && arrows[e.key]) moveFocus(arrows[e.key]);
-    else if (e.repeat) return open;
+    else if (open && e.key === "Tab") {
+      const all = [...menu.querySelectorAll("button, a")].filter(
+        (o) => o.offsetParent,
+      );
+      if (!all.length) return true;
+      e.preventDefault();
+      const at = all.indexOf(document.activeElement);
+      const next = (at + (e.shiftKey ? -1 : 1) + all.length) % all.length;
+      all[next].focus();
+    } else if (open && arrows[e.key]) {
+      e.preventDefault();
+      moveFocus(arrows[e.key]);
+    } else if (e.repeat) return open;
     else if (e.key.toLowerCase() === "h") toggleHud();
     else if (e.key.toLowerCase() === "p") toggleFps();
     else return open;
