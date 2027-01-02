@@ -1,6 +1,6 @@
 # 06 · A starter kit for model projects
 
-To think about, not agreed. The living room and the shipping container solved the same problems twice. The next project, or more rooms of the house, should not start from nothing.
+To think about, not agreed or started as of 2 January 2027. The living room and the shipping container solved the same problems twice. The next project, or more rooms of the house, should not start from nothing.
 
 ## What both projects already share
 

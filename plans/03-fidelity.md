@@ -1,5 +1,7 @@
 # 03 · Surface and lighting fidelity
 
+> Status on 2 January 2027: barely started. The quilt was reshaped and draped through [plan 04](04-refine-3d-scene.md) (ee18e83) and the sectional's layout was corrected (d059f02), but neither was a matched comparison under this plan. No comparison of materials, ceiling light or performance has been recorded.
+
 ## Compare small changes
 
 1. **Sectional and rug.** Start with the Entry and Low views. Preserve the measured shell. Add cushion piping, vary compression and drape the quilt over the seat edge. Compensate for horizontal scaling on circular props. Check the rug from above.

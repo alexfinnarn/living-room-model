@@ -1,5 +1,7 @@
 # 04 · Test the scene skills
 
+> Status on 2 January 2027: paused in experiment 1. Rounds 1 to 3 are done, and neither run in round 3 was clean. No separate agent has used version 4. Next are two clean runs in a row on new objects, then the comparison between groups. Experiments 2 to 6 have not been run.
+
 The goal is two better skills: [build-3d-scene](../.agents/skills/build-3d-scene/SKILL.md), which gets a room to a correct blockout, and [refine-3d-scene](../.agents/skills/refine-3d-scene/SKILL.md), which improves objects in it. The living room is the test bed, and it does not need to end up finished. Each experiment asks a question that could show the skill is wrong, and says beforehand which result would change it. Ideas for the room itself are parked in [plan 05](05-room-pilots.md).
 
 | | Question | The skill loses if | Then |
