@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { couch, endTable, inch, width } from "../src/dimensions.js";
+import { bodies } from "../src/play/body.js";
 import { load } from "./scene.js";
 import { explore } from "./walker.js";
 
@@ -36,6 +37,10 @@ const { scene, cats, T } = await load(),
     return out;
   };
 
+test("the cat you play is the cat the tests send", () => {
+  for (const key of ["width", "height", "step", "lean", "rise"])
+    assert.equal(bodies.cat[key], cat[key], key);
+});
 test("the couch and end table are where they were measured", () => {
   cats.show(scene, "none");
   scene.updateMatrixWorld(true);

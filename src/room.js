@@ -1,7 +1,9 @@
-import { height as ceilingY, sx, sz } from "./dimensions.js";
+import { height as ceilingY, length, sx, sz, width } from "./dimensions.js";
 import { scene, loading, glossy, lit, views, free } from "./scene.js";
 import { applyLayout } from "./lightmap.js";
+import { seatAt } from "./seats.js";
 import { ideas, materials, parse, show } from "./cat-furniture.js";
+import { createPlay } from "./play/controls.js";
 import { scale } from "./baked/lightmap.json";
 import image_light from "./baked/lightmap.webp";
 import layout from "./baked/layout.bin";
@@ -18,6 +20,8 @@ renderer.toneMapping = T.AgXToneMapping;
 renderer.toneMappingExposure = 2.8;
 let dirty = true;
 loading.onProgress = () => (dirty = true);
+// What dark surfaces, and everything the baked light does not know, reflect.
+const mirror = new T.CubeRenderTarget(256, { type: T.HalfFloatType });
 const loaded = new Promise((done) => (loading.onLoad = done));
 
 // Attach the pre-baked ray-traced light map. The image stores irradiance
@@ -42,88 +46,111 @@ async function illuminate() {
 // Dark glossy surfaces show little baked light, so they mirror the room instead.
 // It is captured once from standing height after every image has loaded.
 function reflect() {
-  const target = new T.CubeRenderTarget(256, { type: T.HalfFloatType }),
-    eye = new T.CubeCamera(0.05, 20, target);
+  const eye = new T.CubeCamera(0.05, 20, mirror);
   eye.position.set(0, 1.2, 0);
   eye.update(renderer, scene);
   for (const m of [...glossy, ...materials]) {
-    m.envMap = target.texture;
+    m.envMap = mirror.texture;
     m.needsUpdate = true;
   }
   dirty = true;
 }
-// Camera, wall sliding and touch navigation.
+// The camera while someone looks around. Playing as a character is in src/play.
 let x,
   z,
   yaw,
   pitch,
   eye = 1.48;
-const keys = new Set();
+const steep = (v) => Math.max(-1.46, Math.min(1.46, v));
 function jump(i) {
+  play.choose(null);
   [x, z, yaw, pitch] = views[i];
   eye = i === 3 ? 1.05 : i === 4 ? 1.15 : 1.48;
+  play.hud.markView(i);
   dirty = true;
-  document
-    .querySelectorAll("nav button")
-    .forEach((v, j) => v.classList.toggle("on", i === j));
 }
-jump(0);
-// Cat furniture to try out. The address names the idea, so it can be shared.
-function choose(idea) {
+// Where each character starts, as x, z and the height to look for a floor from.
+// The cat takes the place of the one in the hall.
+const starts = {
+  human: { at: [-0.3, 0.75, 0], heading: Math.PI },
+  cat: { at: [1.35, 1.05, 0], heading: -1.9 },
+};
+const play = createPlay({
+  ...{ T, cam, canvas: $("canvas"), root: scene, blob: true },
+  parent: unstretched(scene),
+  cast: {
+    human: { label: "Person", icon: "walk", outfit: "pajamas" },
+    cat: { label: "Cat", icon: "cat" },
+  },
+  enter: (who) => ({
+    ...starts[who],
+    ignore: who === "cat" ? ["cat"] : [],
+    land: {
+      limit: (x, z) => Math.abs(x) < width / 2 && Math.abs(z) < length / 2,
+      ceiling: ceilingY,
+      seatAt,
+    },
+  }),
+  onChange(who) {
+    scene.getObjectByName("cat").visible = who !== "cat";
+    remember();
+    dirty = true;
+  },
+  onFigure(materials) {
+    for (const m of materials) m.envMap = mirror.texture;
+  },
+  groups: [
+    {
+      ...{ id: "cat", label: "Cat furniture", key: "F" },
+      pick(idea) {
+        choose(idea);
+        remember();
+      },
+      items: Object.entries(ideas).map(([value, { name }]) => ({
+        value,
+        label: value === "none" ? "No cat furniture" : name,
+        icon: value === "none" ? "none" : "ramp",
+      })),
+    },
+  ],
+  views: ["Entry", "Guitar", "TV", "Low view", "Hall"],
+  onView: jump,
+  onDrag(dx, dy) {
+    yaw -= dx * 0.004;
+    pitch = steep(pitch - dy * 0.004);
+    dirty = true;
+  },
+});
+// The room is stretched sideways. Figures are made in metres.
+function unstretched(scene) {
+  const group = new T.Group();
+  group.name = "player";
+  group.scale.set(1 / sx, 1, 1 / sz);
+  scene.add(group);
+  return group;
+}
+// Cat furniture to try out. The address names the idea and the character, so that
+// both can be shared.
+let idea = "none";
+function choose(next) {
+  idea = next;
   show(scene, idea);
-  for (const b of document.querySelectorAll("[data-cat]")) {
-    b.classList.toggle("on", b.dataset.cat === idea);
-    b.setAttribute("aria-pressed", b.dataset.cat === idea);
-  }
-  $("#note").hidden = idea === "none";
+  play.hud.mark("cat", idea);
+  play.changed();
   dirty = true;
 }
-for (const [idea, { name }] of Object.entries(ideas)) {
-  const b = document.createElement("button");
-  b.textContent = name;
-  b.dataset.cat = idea;
-  b.onclick = () => {
-    history.replaceState(null, "", idea === "none" ? "#" : "#cat=" + idea);
-    choose(idea);
-  };
-  $("#cat").append(b);
+function remember() {
+  const parts = [
+    ...(idea === "none" ? [] : ["cat=" + idea]),
+    ...(play?.who ? ["as=" + play.who] : []),
+  ];
+  history.replaceState(null, "", "#" + parts.join("&"));
 }
-onhashchange = () => choose(parse(location.hash.slice(1)));
-document
-  .querySelectorAll("nav button")
-  .forEach((v, i) => (v.onclick = () => jump(i)));
-onkeydown = (e) => {
-  // Let browser/OS shortcuts (Cmd+H, Cmd+1, Ctrl+R, etc.) pass through.
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  let k = e.key.toLowerCase();
-  keys.add(k);
-  if ("12345".includes(k)) jump(+k - 1);
-  if (k === "h") document.body.classList.toggle("hide");
+onhashchange = () => {
+  const given = location.hash.slice(1);
+  choose(parse(given));
+  play.choose(new URLSearchParams(given).get("as"));
 };
-onkeyup = (e) => keys.delete(e.key.toLowerCase());
-onblur = () => keys.clear();
-const cv = $("canvas");
-let px, py;
-cv.onpointerdown = (e) => {
-  cv.setPointerCapture(e.pointerId);
-  px = e.clientX;
-  py = e.clientY;
-};
-cv.onpointermove = (e) => {
-  if (!cv.hasPointerCapture(e.pointerId)) return;
-  yaw -= (e.clientX - px) * 0.004;
-  pitch = Math.max(-1.46, Math.min(1.46, pitch - (e.clientY - py) * 0.004));
-  px = e.clientX;
-  py = e.clientY;
-  dirty = true;
-};
-for (const v of document.querySelectorAll("[data-k]")) {
-  v.onpointerdown = (e) => {
-    v.setPointerCapture(e.pointerId);
-    keys.add(v.dataset.k);
-  };
-  v.onlostpointercapture = () => keys.delete(v.dataset.k);
-}
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
@@ -137,32 +164,27 @@ let prev = 0;
 function frame(now) {
   const dt = Math.min(0.055, (now - prev) / 1000);
   prev = now;
-  if (keys.size) {
-    const f = keys.has("w") - keys.has("s"),
-      r = keys.has("d") - keys.has("a"),
-      v = (dt * 1.37) / Math.max(1, Math.hypot(f, r));
-    yaw += dt * 1.7 * (keys.has("arrowleft") - keys.has("arrowright"));
-    pitch = Math.min(
-      1.46,
-      Math.max(
-        -1.46,
-        pitch + dt * (keys.has("arrowup") - keys.has("arrowdown")),
-      ),
-    );
+  const { f, r, turn, tilt, lift, any } = play.input();
+  if (play.who) {
+    if (play.frame(dt)) dirty = true;
+  } else if (any && !play.hud.open) {
+    const v = dt * 1.37;
+    yaw += dt * 1.7 * turn;
+    pitch = steep(pitch + dt * tilt);
     const a = x + (v * (r * Math.cos(yaw) - f * Math.sin(yaw))) / sx,
       c = z - (v * (r * Math.sin(yaw) + f * Math.cos(yaw))) / sz;
     if (free(a, z)) x = a;
     if (free(x, c)) z = c;
-    eye = Math.max(
-      0.69,
-      Math.min(ceilingY - 0.12, eye + dt * (keys.has("e") - keys.has("q"))),
-    );
+    eye = Math.max(0.69, Math.min(ceilingY - 0.12, eye + dt * lift));
     dirty = true;
   }
   if (dirty) {
-    cam.position.set(x * sx, eye, z * sz);
-    cam.rotation.set(pitch, yaw, 0, "YXZ");
+    if (!play.who) {
+      cam.position.set(x * sx, eye, z * sz);
+      cam.rotation.set(pitch, yaw, 0, "YXZ");
+    }
     renderer.render(scene, cam);
+    play.hud.drew(dt);
     dirty = false;
   }
   requestAnimationFrame(frame);
@@ -172,6 +194,7 @@ Promise.all([renderer.init(), illuminate(), loaded])
     onresize = resize;
     resize();
     reflect();
+    jump(0);
     // After the reflection, so that nothing new appears in it.
     onhashchange();
     frame(0);

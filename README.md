@@ -1,6 +1,6 @@
 # Living room model
 
-A first-person reconstruction from 2326.mp4 and nine still photographs. The hallway is a shallow view beyond the walkable area. The cat is a static model. Run npm ci and npm run build, then open dist/Living-Room.html directly for the bundled version. No server or external assets are required to view it. Every push to main also publishes the same file to GitHub Pages once the checks pass, if Pages is turned on for the repository.
+A first-person reconstruction from 2326.mp4 and nine still photographs. The hallway is a shallow view beyond the walkable area. Run npm ci and npm run build, then open dist/Living-Room.html directly for the bundled version. No server or external assets are required to view it. Every push to main also publishes the same file to GitHub Pages once the checks pass, if Pages is turned on for the repository.
 
 ![Room](docs/preview.jpg)
 
@@ -17,7 +17,16 @@ Open http://127.0.0.1:5173 and refresh after edits. The server builds in memory 
 
 The light in the room is computed ahead of time. After moving, resizing or recolouring anything, or changing a lamp, run `npm run bake` and open the address it prints in a browser with WebGPU, such as Chrome. It takes about 85 seconds, saves to src/baked and stops. `npm test` fails while the saved light is out of date, but it does not notice changes to pictures or drawn textures. See [Baking the light](docs/baking.md).
 
-Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for views and H to hide controls. Touch controls appear on small screens.
+Look around, or play as a person in pajamas or as the cat, with the icons at the top right. Esc or the gear opens the options, which list every key. On a phone there is a thumbstick.
+
+| | Keys |
+| --- | --- |
+| Look around | WASD to walk, drag to look, Q and E for height, 1 to 5 for views |
+| Person or cat | W and S to walk, A and D to turn, Shift to run, Space to jump, V for the next camera, wheel to zoom |
+| Person | R to sit down nearby, feet up if possible, and R again to get up |
+| Anywhere | C for who to play, F for cat furniture, H to hide the icons |
+
+The address names both choices, so `#cat=behind&as=cat` opens the room as the cat with the ramp in place. To get her up it, walk along the wall behind the end table. A little farther out, she climbs into the table's open shelf instead.
 
 ## Editing the room
 
@@ -29,7 +38,9 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 - tools/bake/ traces the light. Its server.js sends bake.js to the browser and saves the result. src/baked holds the result, and src/lightmap.js attaches it to the scene.
 - tools/cloth/garments.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
 - src/cat-furniture.js draws cat furniture to try out, such as a [ramp behind the couch](docs/cat-furniture.md). It is not part of the baked room.
-- src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
+- src/play/ lets someone play as a character. body.js stops a body at whatever is drawn, seat.js finds somewhere to sit, figures.js draws the characters and controls.js ties them to the page. The container project has the same folder.
+- src/seats.js says what is for sitting on.
+- src/index.html is the page. src/textures contains video-derived artwork and fabric samples.
 - tools/build.js bundles assets and Three.js with esbuild. dist is generated.
 - Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
 

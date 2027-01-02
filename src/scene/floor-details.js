@@ -420,6 +420,7 @@ export function buildFloorDetails(ctx, walls) {
     );
 
   const cat = addGroup(scene, 2.243, 0, 1.268, -1.91);
+  cat.name = "cat";
   const fur = "#1e1b21";
   addEllipsoid(cat, 0, 0.247, 0, 0.105, 0.124, 0.226, fur);
   for (const u of [-0.062, 0.062])
