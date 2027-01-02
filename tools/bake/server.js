@@ -7,13 +7,13 @@ const port = 5174,
   names = ["lightmap.webp", "layout.bin", "scene.json", "lightmap.json"],
   received = new Map();
 const { outputFiles } = await build({
-  entryPoints: ["bake/bake.js"],
+  entryPoints: ["tools/bake/bake.js"],
   bundle: true,
   loader: { ".jpg": "dataurl", ".bin": "binary" },
   format: "iife",
   write: false,
 });
-const html = await readFile("bake/index.html");
+const html = await readFile("tools/bake/index.html");
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, origin).pathname,
     end = (code, body = "", type = "text/plain") =>

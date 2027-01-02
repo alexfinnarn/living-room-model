@@ -9,7 +9,7 @@ The running room has no lamps. All of its light and shadow was worked out ahead 
 | Move, resize, add or remove an object, or change a plain colour | Yes. `npm test` fails until you do |
 | Change a lamp's colour or power | Yes. `npm test` fails until you do |
 | Change a picture, or the colour or pattern of a drawn texture such as the sofa fabric, wood or floor | Yes, but `npm test` **does not notice** |
-| Change settings in [bake.js](../bake/bake.js) or [filter.js](../bake/filter.js) | Yes, but `npm test` **does not notice** |
+| Change settings in [bake.js](../tools/bake/bake.js) or [filter.js](../tools/bake/filter.js) | Yes, but `npm test` **does not notice** |
 | Change exposure, roughness, reflections, camera views, movement or footprints | No |
 
 ## Run it
@@ -52,10 +52,10 @@ If the whole room is too dark or too bright, change `toneMappingExposure` in [ro
 
 ## How it works
 
-[bake.js](../bake.js) in the project root is a small server that only this computer can reach. It sends the browser the page in bake/ and saves what comes back. The browser does the rest.
+[server.js](../tools/bake/server.js) is a small server that only this computer can reach. It sends the browser the page in tools/bake/ and saves what comes back. The browser does the rest.
 
 1. **Load the same scene as the room.** Both import scene.js, so there is no second copy to keep in step.
-2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface. A mesh with `geometry.userData.flat`, such as the clothes and hats, brings its own flat pieces, and [flat.js](../bake/flat.js) places them. Without that, folded cloth would break into thousands of tiny patches.
+2. **Unwrap.** Every lit mesh gets its own patch in one 2048 × 2048 image, like flattened cardboard. That gives about 75 texels per metre. A texel is one pixel of that image, about 13 mm across on a surface. A mesh with `geometry.userData.flat`, such as the clothes and hats, brings its own flat pieces, and [flat.js](../tools/bake/flat.js) places them. Without that, folded cloth would break into thousands of tiny patches.
 3. **Simplify the colours.** The tracer reads one colour per material, so each texture is replaced by its average. Reflected light is capped at 90%.
 4. **Trace the bounces.** Light spreads through the room for 5 rounds and is kept in a smaller 1024 cache. This is what lets the floor tint the wall beside it.
 5. **Trace the final light.** Each texel gathers 640 samples of 2 rays.
@@ -87,7 +87,7 @@ A light map has no reflections. Materials listed in `glossy` mirror a picture of
 | `Could not save lightmap.webp` | The page was opened at `localhost`. Use `http://127.0.0.1:5174` |
 | `EADDRINUSE` | Another bake is still waiting. Finish it or stop it with Ctrl+C |
 | `This browser has no WebGPU` | Use a browser with WebGPU, such as Chrome |
-| `The room does not fit the light map` | Too many surfaces for one image. Remove hidden meshes, or raise `size` in bake/bake.js |
+| `The room does not fit the light map` | Too many surfaces for one image. Remove hidden meshes, or raise `size` in tools/bake/bake.js |
 | `Light map does not match the room` | The traced positions do not line up with the scene. Look for a change in the Three.js add-ons |
 | `arg.setup is not a function` | `three-mesh-bvh` is newer than 0.9.18. Version 0.10.1 fails this way, so the project pins 0.9.18 |
 | The GPU device is lost | Each step asks for too much. A 4096 image with 8 rays and 4 samples per step did this. Keep one sample of 2 rays |

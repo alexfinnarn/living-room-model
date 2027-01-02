@@ -2,7 +2,7 @@
 
 A first-person reconstruction from 2326.mp4 and nine still photographs. The hallway is a shallow view beyond the walkable area. The cat is a static model. Run npm ci and npm run build, then open dist/Living-Room.html directly for the bundled version. No server or external assets are required to view it. Every push to main also publishes the same file to GitHub Pages once the checks pass, if Pages is turned on for the repository.
 
-![Room](preview.jpg)
+![Room](docs/preview.jpg)
 
 ## Development
 
@@ -23,13 +23,13 @@ Drag to look, WASD to move, Q/E to adjust height, arrow keys to turn, 1–5 for 
 
 - src/scene.js assembles the room from modular builders in src/scene/ (context.js, random.js, shell.js, seating.js, entry.js, corners.js, media-wall.js, floor-details.js).
 - src/coats.js shapes the hats, helmet and hoodie on the coat stand, with procedural textures in src/scene/coat-textures.js. src/coatstand.js holds its post, pegs and legs.
-- cloth/hoodie.js works out how the hoodie hangs and saves it to src/hoodie.json. Run `npm run hoodie` after changing the pattern or the pegs, then bake.
+- tools/cloth/hoodie.js works out how the hoodie hangs and saves it to src/hoodie.json. Run `npm run hoodie` after changing the pattern or the pegs, then bake.
 - src/quilt.js shapes folded cloth, such as the quilt and the throw on the sectional.
 - src/room.js loads the baked light and handles the camera and movement. The WebGPU renderer can fall back to WebGL 2.
-- bake.js and bake/ trace the light. src/baked holds the result, and src/lightmap.js attaches it to the scene.
-- drape.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
+- tools/bake/ traces the light. Its server.js sends bake.js to the browser and saves the result. src/baked holds the result, and src/lightmap.js attaches it to the scene.
+- tools/cloth/garments.js works out how the clothes by the entry door hang. src/cloth holds the result, and src/cloth.js turns it into meshes.
 - src/index.html holds controls and styles. src/textures contains video-derived artwork and fabric samples.
-- build.js bundles assets and Three.js with esbuild. dist is generated.
+- tools/build.js bundles assets and Three.js with esbuild. dist is generated.
 - Nine approved stills are tracked in references/. Additional captures are ignored by default. The cropped images and preview are private room imagery too. Review before sharing.
 
 ## Calibration
@@ -71,7 +71,7 @@ Lengths run from the base of the neck to the hem, and sleeves from the armhole t
 - Black quilted jacket on hook 3, 0.62 m long with 0.50 m sleeves.
 - Black hooded softshell on hook 4, 0.52 m long with 0.45 m sleeves.
 
-They were judged against the hook rail in references 2327 and 2334. Nothing was measured, and the sides facing the wall are guesses. Their sizes are set in drape.js.
+They were judged against the hook rail in references 2327 and 2334. Nothing was measured, and the sides facing the wall are guesses. Their sizes are set in tools/cloth/garments.js.
 
 The horizontal axes are inferred from the photos. The room uses a 5.10 × 4.40 reference grid mapped to these dimensions. Furniture footprints follow this grid and remain estimates. Heights use metres directly. The guitar retains its 643 mm scale length. The TV panel, media stand, coat stand, scratching post and guitar bypass horizontal stretching.
 

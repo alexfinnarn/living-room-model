@@ -14,24 +14,8 @@ if (out.startsWith(resolve(".") + "/"))
   throw Error("Use a folder outside the project, so the answers stay hidden");
 await mkdir(out); // Fails if it exists, so runs never share a folder.
 for (const name of [
-  ...[
-    "src",
-    "bake",
-    "cloth",
-    "docs",
-    "tests",
-    "references",
-    "node_modules",
-    "dist",
-  ],
-  ...[
-    "AGENTS.md",
-    "README.md",
-    "bake.js",
-    "build.js",
-    "drape.js",
-    "preview.jpg",
-  ],
+  ...["src", "tools", "docs", "tests", "references", "node_modules", "dist"],
+  ...["AGENTS.md", "README.md"],
   ...["package.json", "package-lock.json", ".gitignore"],
 ])
   await cp(name, join(out, name), { recursive: true });
@@ -44,7 +28,7 @@ for (const name of ["README.md", "docs/README.md"]) {
   const kept = lines.filter((line) => !hidden.test(line));
   await writeFile(join(out, name), kept.join("\n"));
 }
-const files = ["bake.js", "build.js", "README.md"];
+const files = ["tools/bake/server.js", "tools/build.js", "README.md"];
 for (const name of [...files, "docs/baking.md", "docs/editing.md"]) {
   const text = await readFile(join(out, name), "utf8");
   const next = text.replaceAll("5174", port).replaceAll("5173", +port + 1);

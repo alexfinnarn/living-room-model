@@ -3,8 +3,8 @@
 // Everything here is in metres. X runs along the TV wall toward the entry door,
 // Y points up and Z points out from the wall.
 import { mkdir, writeFile } from "node:fs/promises";
-import { packCloth } from "./src/cloth.js";
-import { entryHooks, mediaStand, sx, sz } from "./src/dimensions.js";
+import { packCloth } from "../../src/cloth.js";
+import { entryHooks, mediaStand, sx, sz } from "../../src/dimensions.js";
 const spacing = 0.0125,
   thickness = 0.011,
   step = 1 / 900,
@@ -17,7 +17,7 @@ const hook = (i) => [
   entryHooks.hookY,
   0.1,
 ];
-// Solid neighbours as [min corner, max corner]. They match src/scene.js.
+// Solid neighbours as [min corner, max corner]. They match src/scene/media-wall.js.
 const boxes = [
   [
     [1.05 * sx, 1.394, 0],

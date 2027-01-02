@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node build.js --dev",
-    "drape": "node drape.js",
-    "bake": "node bake.js",
-    "build": "node build.js",
-    "hoodie": "node cloth/hoodie.js",
+    "dev": "node tools/build.js --dev",
+    "drape": "node tools/cloth/garments.js",
+    "bake": "node tools/bake/server.js",
+    "build": "node tools/build.js",
+    "hoodie": "node tools/cloth/hoodie.js",
     "test": "node --test",
     "test:browser": "node tests/browser.js",
-    "format:check": "prettier --check \"*.js\" \"{src,bake,cloth,tests}/**/*.js\""
+    "format:check": "prettier --check \"{src,tools,tests}/**/*.js\""
   },
   "engines": {
     "node": "^22 || ^24"

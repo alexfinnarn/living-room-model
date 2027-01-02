@@ -5,10 +5,10 @@
 // top of the hood. Two boards press the folds together while it falls and back
 // off before it comes to rest. Pattern sizes are estimates in metres.
 //
-// The axes match the coat stand in src/scene.js, with the post at zero. X points
+// The axes match the coat stand in src/scene/entry.js, with the post at zero. X points
 // to the window, Y up and Z into the room.
 import { writeFile } from "node:fs/promises";
-import { postRadius, pegs, legs } from "../src/coatstand.js";
+import { postRadius, pegs, legs } from "../../src/coatstand.js";
 const out = process.argv[2] ?? "src/hoodie.json",
   STEP = 0.0145, // Distance between cloth points.
   THICK = 0.0115, // Closest that two layers may come.

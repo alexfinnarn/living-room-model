@@ -21,8 +21,8 @@ How the codebase is organized, how data flows from source files to the offline H
 | `src/coats.js`, `src/coatstand.js` | Parametric hat/helmet geometry and coat stand peg/leg dimensions |
 | `src/cloth.js`, `src/quilt.js` | Binary cloth loader (with `userData.flat` UVs) and folded quilt geometry builder |
 | `src/lightmap.js` | Delta/gzip UV1 layout packer/applier and `signature()` stale-light detector |
-| `bake.js`, `bake/` | Local HTTP server and WebGPU ray-traced radiosity baker writing `src/baked/*` |
-| `drape.js`, `cloth/hoodie.js` | Offline cloth simulations writing `src/cloth/*.bin` and `src/hoodie.json` |
+| `tools/bake/` | Local HTTP server and WebGPU ray-traced radiosity baker writing `src/baked/*` |
+| `tools/cloth/garments.js`, `tools/cloth/hoodie.js` | Offline cloth simulations writing `src/cloth/*.bin` and `src/hoodie.json` |
 | `tests/` | Node unit and BVH geometry tests (`npm test`) plus headless Chrome e2e test (`tests/browser.js`, `npm run test:browser`) |
 | `docs/`, `plans/` | Documentation, calibration notes, and experiment plans |
 | `.agents/skills/` | `build-3d-scene` and `refine-3d-scene` skills and `scene` CLI (symlinked at `.claude/skills`) |
@@ -45,9 +45,9 @@ Because of this:
 
 ## Pipelines
 
-1. **Development & production build (`build.js`):** esbuild bundles `src/room.js` with textures as data URLs and `.bin` files as byte arrays. `npm run dev` serves `src/` on `http://127.0.0.1:5173`; `npm run build` inlines the minified bundle and Three.js license into `dist/Living-Room.html`.
-2. **Offline cloth draping (`drape.js`, `cloth/hoodie.js`):** XPBD cloth solvers run in Node and save settled vertex positions to `src/cloth/*.bin` (`npm run drape`) and `src/hoodie.json` (`npm run hoodie`).
-3. **WebGPU radiosity baking (`bake.js` + `bake/`):** runs in a WebGPU browser via `npm run bake`, unwraps lightmap UVs (flattening marked cloth via `bake/flat.js`), traces multi-bounce GI, denoises with `bake/filter.js`, and writes `src/baked/*`.
+1. **Development & production build (`tools/build.js`):** esbuild bundles `src/room.js` with textures as data URLs and `.bin` files as byte arrays. `npm run dev` serves `src/` on `http://127.0.0.1:5173`; `npm run build` inlines the minified bundle and Three.js license into `dist/Living-Room.html`.
+2. **Offline cloth draping (`tools/cloth/garments.js`, `tools/cloth/hoodie.js`):** XPBD cloth solvers run in Node and save settled vertex positions to `src/cloth/*.bin` (`npm run drape`) and `src/hoodie.json` (`npm run hoodie`).
+3. **WebGPU radiosity baking (`tools/bake/`):** runs in a WebGPU browser via `npm run bake`, unwraps lightmap UVs (flattening marked cloth via `tools/bake/flat.js`), traces multi-bounce GI, denoises with `tools/bake/filter.js`, and writes `src/baked/*`.
 4. **Runtime viewer (`src/room.js`):** initializes `WebGPURenderer` (falling back to WebGL 2), loads `layout.bin` and `lightmap.webp`, captures a single `CubeCamera` reflection map for `glossy` materials, and renders on demand.
 
 ## Adding or editing an object
