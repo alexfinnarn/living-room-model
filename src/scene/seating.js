@@ -1,5 +1,5 @@
 import * as T from "three/webgpu";
-import { sx, sz, ottoman, coffeeTable } from "../dimensions.js";
+import { couch, sx, sz, ottoman, coffeeTable, width } from "../dimensions.js";
 import { fold, padding } from "../quilt.js";
 
 // Sectional sofa, folded quilt, argyle throw, teal cover & pillow, ottoman,
@@ -19,32 +19,77 @@ export function buildSeating(ctx, walls) {
   const { charcoal, teal, wood } = palette;
   const { back, right } = walls;
 
-  function sofa(parent, seats) {
-    const w = seats * 0.78;
-    addBox(parent, 0, 0.218, 0.49, w, 0.36, 0.94, charcoal, 0.067);
-    addBox(parent, 0, 0.55, 0.119, w, 0.79, 0.216, charcoal, 0.085);
-    for (let i = 0; i < seats; i++) {
-      const x = (i - (seats - 1) / 2) * 0.78;
-      addBox(parent, x, 0.454, 0.581, 0.777, 0.19, 0.796, charcoal, 0.073);
-      addBox(
-        parent,
-        x,
-        0.757,
-        0.195,
-        0.788,
-        0.554,
-        0.266,
-        charcoal,
-        0.09,
-      ).rotation.x = -0.157;
-    }
-  }
-
-  sofa(addGroup(back, 0.72, 0, 0), 4);
-  sofa(addGroup(right, -0.45, 0, 0), 2);
-  addBox(back, -0.876, 0.455, 0.5, 0.205, 0.71, 0.98, charcoal, 0.084);
+  // The sectional, from references 2329 and 2330 and calibration photos 2347 and
+  // 2350. Its back runs along both walls into the corner. The seams are estimates.
+  // It stands off the window wall, and its arm ends where that was measured.
+  const out = couch.gap / sz - 0.011,
+    armEnd = (width / 2 - couch.end) / sx,
+    // Ends of the seats: inside one arm, inside the other, and the inner corner.
+    left = armEnd + 0.1385,
+    near = 0.33,
+    front = -2.2 + 0.979 + out,
+    inner = 2.55 - 0.979,
+    seams = [0.25, inner];
+  // Parts along a wall, from a to b.
+  const run = (parent, a, b, y, z, h, d, r, tilt = 0) => {
+    const mesh = addBox(parent, (a + b) / 2, y, z, b - a, h, d, charcoal, r);
+    mesh.rotation.x = tilt;
+  };
+  const windowSide = addGroup(back, 0, 0, out);
+  run(windowSide, left, 2.53, 0.218, 0.49, 0.36, 0.94, 0.067);
+  run(windowSide, left, 2.53, 0.55, 0.119, 0.79, 0.216, 0.085);
+  run(right, front - 0.05, near, 0.218, 0.49, 0.36, 0.94, 0.067);
+  run(right, -2.2 + out + 0.1, near, 0.55, 0.119, 0.79, 0.216, 0.085);
+  for (const [a, b] of [
+    [left, seams[0]],
+    [seams[0], inner],
+    [inner, 2.4],
+  ])
+    run(windowSide, a, b - 0.003, 0.454, 0.581, 0.19, 0.796, 0.073);
+  run(right, front, near, 0.454, 0.581, 0.19, 0.796, 0.073);
+  for (const [a, b] of [
+    [left, 0.192],
+    [0.192, 1.259],
+    [1.259, 2.25],
+  ])
+    run(windowSide, a, b + 0.008, 0.757, 0.195, 0.554, 0.266, 0.09, -0.157);
+  for (const [a, b] of [
+    [-1.76, -0.745],
+    [-0.745, near - 0.06],
+  ])
+    run(right, a, b + 0.008, 0.757, 0.195, 0.554, 0.266, 0.09, -0.157);
+  addBox(
+    back,
+    armEnd + 0.1025,
+    0.455,
+    0.5 + out,
+    0.205,
+    0.71,
+    0.98,
+    charcoal,
+    0.084,
+  );
   addBox(right, 0.35, 0.46, 0.49, 0.198, 0.726, 0.95, charcoal, 0.077);
-  addObstacle(0.68, -1.68, 3.35, 1.06);
+  // A loose cushion leans on each arm.
+  addBox(
+    back,
+    armEnd + 0.31,
+    0.72,
+    0.62 + out,
+    0.17,
+    0.4,
+    0.56,
+    charcoal,
+    0.08,
+  ).rotation.z = 0.25;
+  addBox(right, 0.145, 0.76, 0.64, 0.17, 0.4, 0.56, charcoal, 0.08).rotation.z =
+    -0.25;
+  addObstacle(
+    (armEnd - 0.0165 + 2.355) / 2,
+    (front + 0.071 - 2.21) / 2,
+    2.3715 - armEnd,
+    front + 0.071 + 2.21,
+  );
   addObstacle(2.04, -0.4, 1.03, 1.7);
 
   // Add a fold of cloth centred on x, z. See quilt.js for the shape.
@@ -72,16 +117,19 @@ export function buildSeating(ctx, walls) {
   // Quilt from reference 2330, folded over so its red backing shows at one end.
   // Each layer rests on the seat and on the layers below it.
   {
-    const grp = addGroup(back, 0.32, 0, 0.645, 0.035),
+    const quiltX = 0.72,
+      grp = addGroup(back, quiltX, 0, 0.645 + out, 0.035),
       ramp = T.MathUtils.smoothstep,
       // Top of the seat. It dips at the seams and rounds off at the front.
-      seat = (x, z) => {
-        const over = Math.max(0, z + 0.645 - 0.906),
-          seam = (x + 0.38) / 0.78;
+      cushion = (x, z) => {
+        const over = Math.max(0, z + 0.645 - 0.906);
         return (
           0.475 +
           Math.sqrt(Math.max(0, 0.073 ** 2 - over ** 2)) -
-          0.014 * Math.exp(-((16 * (seam - Math.round(seam))) ** 2))
+          0.014 *
+            Math.max(
+              ...seams.map((at) => Math.exp(-((20 * (x + quiltX - at)) ** 2))),
+            )
         );
       },
       wavy = (x, z) => [
@@ -137,22 +185,22 @@ export function buildSeating(ctx, walls) {
 
     // Lower fold. Its left end shows the backing behind and patchwork in front.
     drape(grp, -0.1, -0.13, 0.74, 0.3, 0.034, backing, {
-      base: seat,
+      base: cushion,
       bend: wavy,
     });
     drape(grp, -0.095, 0.115, 0.73, 0.25, 0.032, "quilt", {
-      base: seat,
+      base: cushion,
       bend: wavy,
     });
     // Turned end. The far corner leans up against the back cushion and a layer
     // below it fills the gap.
     drape(grp, 0.595, -0.09, 0.36, 0.36, 0.04, backing, {
-      base: seat,
+      base: cushion,
       bend: slant,
     });
     drape(grp, 0.565, -0.01, 0.4, 0.55, 0.042, backing, {
       base: (x, z) =>
-        seat(x, z) +
+        cushion(x, z) +
         0.04 * ramp(x, 0.4, 0.5) * (1 - ramp(z, 0, 0.12)) +
         0.075 * ramp(x, 0.38, 0.72) * (1 - ramp(z, -0.3, 0.12)),
       bend: slant,
@@ -161,7 +209,7 @@ export function buildSeating(ctx, walls) {
     // Upper fold. The picture spans 2.56 by 1.86 blocks, stitched in thirds.
     drape(grp, 0, 0, 0.9, 0.58, 0.04, "quilt", {
       base: (x, z) =>
-        seat(x, z) +
+        cushion(x, z) +
         0.03 * (1 - ramp(z, 0.19, 0.27)) * (1 - ramp(x, 0.2, 0.36)) +
         0.052 * ramp(x, 0.26, 0.42),
       bend: wavy,
@@ -176,7 +224,7 @@ export function buildSeating(ctx, walls) {
 
   // Argyle throw left crumpled in the corner beside the pillow.
   {
-    const grp = addGroup(right, -0.945, 0, 0.6, 0.12),
+    const grp = addGroup(right, -1.37, 0, 0.6, 0.12),
       seat = () => 0.546,
       limp = (x, z) => [
         x + 0.022 * Math.sin(9 * z + 0.5) + 0.008 * Math.sin(23 * z),
@@ -246,7 +294,7 @@ export function buildSeating(ctx, walls) {
   addBox(right, -0.23, 0.431, 0.966, 0.854, 0.327, 0.067, teal, 0.032);
   addBox(
     right,
-    -0.23,
+    -0.6,
     0.901,
     0.426,
     0.498,

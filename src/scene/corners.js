@@ -1,5 +1,12 @@
 import * as T from "three/webgpu";
-import { height as ceilingY } from "../dimensions.js";
+import {
+  couch,
+  endTable,
+  height as ceilingY,
+  sx,
+  sz,
+  width,
+} from "../dimensions.js";
 
 // Back and right nightstands, ceiling bake-only fill light, five-arm floor
 // lamp, stereo stack, and stacked cartons.
@@ -23,8 +30,8 @@ export function buildCorners(ctx, walls) {
   const { teal, red, wood, dark, black, white, wall, gold } = palette;
   const { back, right } = walls;
 
-  function nightstand(parent, x) {
-    const grp = addGroup(parent, x, 0, 0.433);
+  function nightstand(parent, x, z = 0.433) {
+    const grp = addGroup(parent, x, 0, z);
     addBox(grp, 0, 0.1955, 0, 0.55, 0.391, 0.52, wood, 0.014);
     addBox(grp, 0, 0.733, 0, 0.617, 0.056, 0.592, wood, 0.012);
     for (const s of [-1, 1])
@@ -45,8 +52,10 @@ export function buildCorners(ctx, walls) {
     return grp;
   }
 
-  const desk = nightstand(back, -1.31);
-  addObstacle(-1.31, -1.77, 0.61, 0.6);
+  const deskX = (width / 2 - endTable.end + endTable.width / 2) / sx,
+    // Level with the back of the couch, so that the gap behind them is one.
+    desk = nightstand(back, deskX, couch.gap / sz + 0.3);
+  addObstacle(deskX, -1.77, 0.61, 0.6);
   addBox(desk, 0, 0.7655, -0.08, 0.37, 0.009, 0.229, white).rotation.y = -0.3;
   for (let i = 0; i < 2; i++) {
     const remote = addGroup(

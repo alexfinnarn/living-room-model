@@ -8,6 +8,10 @@ Edit src and tools/, then rebuild dist. Keep source video and additional calibra
 
 Run npm test and npm run build after changes. For visual changes inspect all five views and test movement near moved objects. Keep collision footprints aligned with visible geometry, and preserve mesh creation order in src/scene/ (or re-bake src/baked/). Add regression tests for new dimensions, geometry constraints and interactions as the model grows. See README.md for units and axes.
 
+## Ideas to try
+
+src/cat-furniture.js holds furniture that does not exist yet. Keep it out of src/scene.js, which is baked. tests/cat.test.js sends a model cat up it. Change her abilities only with a source, and update docs/cat-furniture.md.
+
 ## Shell
 
 The shell on this Mac asks before cp, mv or rm replaces or deletes a file, and nobody sees the question in a script. For files you made, use `command cp -f`, `command mv -f` or `command rm -f`. Use `>|` to replace a file with output.

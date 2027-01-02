@@ -77,7 +77,28 @@
       background: #211d1b;
       padding: 16px;
     }
+    #cat {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      background: #191614df;
+      border: 1px solid #ffffff40;
+      border-radius: 24px;
+      padding: 4px 4px 4px 16px;
+      max-width: calc(100vw - 46px);
+    }
+    #note {
+      order: 1;
+      flex-basis: 100%;
+      margin: 2px 14px 6px 0;
+      font-size: 12px;
+    }
     section,
+    .hide #cat,
     .hide footer {
       display: none;
     }
@@ -126,6 +147,10 @@
   </style>
   <canvas></canvas
   ><output>Building the room…</output>
+  <div id="cat" role="group" aria-label="Cat furniture">
+    <span>Cat furniture</span>
+    <p id="note" hidden>An idea, drawn without its shadows.</p>
+  </div>
   <footer>
     <nav>
       <button>Entry</button><button>Guitar</button><button>TV</button

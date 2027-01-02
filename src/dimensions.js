@@ -19,6 +19,11 @@ export const musicRoom = {
 // Approximate hallway length reported by the occupant for the planned extension.
 export const hallwayLength = 77 * inch;
 
+// Reported along the window wall, from the corner with the right wall. The gap
+// is at least this much. What is left between the couch and the end table is 2 in.
+export const couch = { end: 107 * inch, gap: 5 * inch };
+export const endTable = { end: 129 * inch, width: 20 * inch };
+
 // Legacy 5.10 x 4.40 plan-grid to metres scale factors. Vertical coordinates
 // already use metres. Objects that must keep true proportions divide by sx/sz.
 export const sx = width / 5.1,
@@ -53,7 +58,8 @@ export const ottoman = {
 
 export const coffeeTable = {
   x: 1.153,
-  z: -0.64,
+  // 6 cm nearer the TV than the photos suggest, to clear the couch.
+  z: -0.575,
   width: 0.55,
   depth: 0.9,
   height: 0.45,
