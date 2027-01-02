@@ -333,6 +333,25 @@ Added to the build skill at Alex's request, for the shipping container. This is 
 | Phone controls, in [blockout](../.agents/skills/build-3d-scene/references/blockout.md#movement-and-phones) | From the room, where the first buttons were too small on Alex's phone |
 | `scene shoot` and `scene walk` open pages that load as modules, and take a `query` for the address | The trial failed without the first. Both now work there, and the living room still opens |
 
+### First real use of the build skill · 1 January 2027
+
+A model of a shipping container, built by the agent that wrote the skill from ten photos and two videos. It now has its own repository. One run by its own author cannot show that the skill helps others. It does show where the skill fell short.
+
+**What worked.** The container's standard size gave enough known corners to solve every outside photo, and three of them agreed on the lens to within 2%. Comparing renders from the same places found a door 10 cm too wide. Keeping today's state separate made every option easy to switch off.
+
+| Kink | What was done |
+| --- | --- |
+| Flattening whole walls to true scale was the most useful step, and nothing in the skill did it | Added `scene flatten` |
+| Getting stills from a video needed a script, because ffmpeg was not installed | Added `scene frames`, which uses Chrome. Twelve sharp stills from a phone video took about 3 seconds |
+| `scene measure` asked for 4 points even when the lens was known | It now takes 3 and an edge. Three alone fit even when one is wrong, so they are still refused |
+| Things that stand out from a wall look shifted in a flattened picture | Added to photos and measurements, with leaning as a sign of a camera that is slightly off |
+| A blue sky used as the light turned shaded walls blue, and sun passed through one-sided walls | Added to outdoors |
+| Painting over a photo removed folds that existed only in the photo | Added to trying options |
+| Search summaries gave conflicting coverage for paint. Data sheets settled it | Added to trying options |
+| The new page turned the opposite way from the old one when dragged | Added to movement and phones |
+
+No other agent has used the new commands. The two paused test runs would show whether they help.
+
 ### Ideas waiting for a reason
 
 From the SceneAnything paper and OpenSceneAnything, an independent copy of its method. The paper's [supplement](https://research.nvidia.com/labs/rtr/project/sceneanything/supplementary.pdf) says nothing about cloth. NVIDIA's page shows a kitchen, a gym and a lobby with Blender files, but three indoor scenes, two of a library and that lobby, are left out of its main score table because the rival methods failed on them. The copy has not run unattended on real video. Before any agent used version 3, it gained a short paragraph on blind comparison, a sentence on turning video, and a way to place objects from where they touch the floor, which both stand agents had worked out for themselves. The rest waits until a run shows the need.
